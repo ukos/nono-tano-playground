@@ -66,8 +66,8 @@
   #statusBar .lab{display:block; font-size:9.5px; color:var(--muted); letter-spacing:.12em; font-weight:400;}
   #statusBar .val{color:var(--white);}
   #statusBar .val.amber{color:var(--amber2);}
-  #sceneWrap{position:relative; background:#081120;}
-  #scene{display:block; width:100%; aspect-ratio:16/9;}
+  #sceneWrap{position:relative; background:#081120; flex:1; min-height:0; display:flex; align-items:center; justify-content:center;}
+  #scene{display:block; width:100%; height:100%; object-fit:contain;}
   #locBar{
     display:flex; align-items:center; gap:8px; padding:8px 12px;
     background:var(--navy2); border-bottom:2px solid var(--slate2);
@@ -76,10 +76,25 @@
   #locName{flex:1; overflow:hidden; text-overflow:ellipsis;}
   #mapBtn{width:auto; height:36px; padding:0 12px; font-size:12.5px; text-align:center; flex:none;}
   #storyBox{
-    flex:1; min-height:96px; margin:12px; padding:14px 16px;
+    flex:0 0 auto; min-height:104px; max-height:168px; overflow-y:auto; margin:12px; padding:14px 16px;
     background:#0a1524; border:2px solid var(--slate2); border-radius:6px;
     font-size:15px; line-height:1.85; cursor:pointer; position:relative;
+    display:flex; gap:10px;
   }
+  #storyBox.hasBust{max-height:190px;}
+  #storyText{flex:1; min-width:0;}
+  #bustBox{flex:none;}
+  #bustImg{background-repeat:no-repeat; border-radius:4px;}
+  #itemsPanel{
+    position:absolute; inset:0; z-index:5; background:rgba(4,9,17,.80);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:16px;
+  }
+  #itemsPanel .itemsTitle{font-size:15px; font-weight:700; color:var(--amber2); letter-spacing:.08em;}
+  #itemsGrid{display:flex; flex-wrap:wrap; justify-content:center; gap:10px 12px; max-width:330px;}
+  .itemCell{display:flex; flex-direction:column; align-items:center; gap:4px; width:60px;}
+  .itemIcon{background-repeat:no-repeat;}
+  .itemLab{font-size:11px; color:var(--white); white-space:nowrap;}
+  #itemsPanel .itemsHint{font-size:11px; color:var(--muted);}
   #storyBox .nextHint{position:absolute; right:12px; bottom:8px; font-size:11px; color:var(--amber); animation:blink 1.2s infinite;}
   @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
   #actionArea{padding:0 12px 16px;}
@@ -143,9 +158,9 @@
       <div class="cell"><span class="lab">バッテリー</span><span class="val" id="stBat">60%</span></div>
       <div class="cell"><span class="lab">信頼 TRUST</span><span class="val" id="stTrust">0</span></div>
     </div>
-    <div id="sceneWrap"><canvas id="scene" width="640" height="360"></canvas></div>
+    <div id="sceneWrap"><canvas id="scene" width="640" height="360"></canvas><div id="itemsPanel" class="hidden"><div class="itemsTitle">支給品 ― 旅支度が整った</div><div id="itemsGrid"></div><div class="itemsHint">タップで閉じる</div></div></div>
     <div id="locBar"><span id="locName">—</span><button id="mapBtn" class="btn" type="button">ルートマップ</button></div>
-    <div id="storyBox"><span id="storyText"></span><span class="nextHint" id="nextHint">▼ タップ</span></div>
+    <div id="storyBox"><div id="bustBox" class="hidden"><div id="bustImg"></div></div><span id="storyText"></span><span class="nextHint" id="nextHint">▼ タップ</span></div>
     <div id="actionArea"><div id="actionBtns" class="btnwrap"></div></div>
   </section>
 
@@ -161,6 +176,7 @@
       <tr><td class="k">体力 HP</td><td class="v" id="rHp">—</td></tr>
       <tr><td class="k">現金 CASH</td><td class="v" id="rCash">—</td></tr>
       <tr><td class="k">バッテリー</td><td class="v" id="rBat">—</td></tr>
+      <tr><td class="k">大野台地への連絡</td><td class="v" id="rContact">—</td></tr>
     </table>
     <div class="btnwrap">
       <button id="toTitleBtn" class="btn primary" type="button">タイトルへ戻る</button>
@@ -190,7 +206,9 @@ const STAGES = {
     "id": "1-1",
     "name": "1-1 田野町・海辺の実家 〜 大野台地",
     "sceneType": "seawall",
-    "sceneSwitch": { "index": 3, "sceneType": "plateau_workshop" },
+    "scene": "coast",
+    "scenePlan": [ { "story": 2, "scene": "plateau" } ],
+    "choiceScene": "house",
     "storyText": [
       "――激しい揺れが、海辺の実家を襲った。直後に大津波警報。主人公は家を飛び出し、高台の大野台地へ向けて坂道を駆け上がった。",
       "防潮堤の向こうで、白い波が国道を呑んでいく。携帯電話は圏外。列島の大動脈が、今まさに寸断されようとしていた。",
@@ -199,6 +217,29 @@ const STAGES = {
       "土木事務所の知見は冷徹だった。「国道55号はあちこちで寸断。鉄道も止まった。主要な橋もいくつか落ちとる。――東へ帰るなら、普通の道はもうないと思ってくれ」",
       "それでも、木工場の資材と田畑の備蓄がある。おにぎり、手回し充電器、保存食、そして現金の補充。幼馴染一家の支えで、長い帰り道への旅支度が整った。"
     ],
+    "choice": {
+      "afterIndex": 5,
+      "promptSpk": ["friend", "anxious"],
+      "prompt": "旅支度が整う前に、まず何をしようか。",
+      "options": [
+        { "id": "c11_roads", "label": "道路と橋の状況を、詳しく聞く", "spk": ["friend", "determined"],
+          "reply": [
+            "幼馴染は木工場の壁に、チョークで描いた地図を示した。「赤いバツが、寸断と落橋や。――国道55号は、もう『道』やない」",
+            "「東の室戸回りは港の船、西の安芸回りは山越えと瀬戸内の船。どっちも一長一短や。決めるのは、あんたの足と運やね」"
+          ] },
+        { "id": "c11_family", "label": "みんなの無事と、避難所の様子を聞く", "spk": ["wife", "anxious"],
+          "reply": [
+            "奥さんが静かに語る。「台地の人たちは、みんな無事です。でも、下の集落とはまだ連絡が取れていなくて……」",
+            "息子が主人公の袖を引っ張った。「ねえ、ラジオ、なおせる？　ぼく、みんなの声が聞きたい」――直すのは後の仕事になる。まずは、この目で確かめに行く。"
+          ] },
+        { "id": "c11_help", "label": "木工場の片付けを手伝う", "spk": ["friend", "determined"],
+          "effects": { "trust": 1 }, "flag": "c11_help",
+          "reply": [
+            "主人公は倒れた材木を積み直し、発電機まわりの瓦礫を片付けた。幼馴染が笑う。「旅立つ前に、もう仕事しよるやないか」",
+            "「持ってけ」――手回しライトと乾電池を渡される。パーカッショニストの彼は、空の缶を指で弾いた。「リズムを失うなよ。それが帰り道や」"
+          ] }
+      ]
+    },
     "actions": [
       { "id": "a11_go", "label": "大野台地の避難所を手伝う", "nextStageId": "1-2" }
     ]
@@ -207,14 +248,39 @@ const STAGES = {
     "id": "1-2",
     "name": "1-2 大野台地・避難所 〜 田野駅周辺",
     "sceneType": "shelter",
+    "scene": "shelterExt",
+    "scenePlan": [ { "story": 1, "scene": "shelterIn" }, { "action": "a12_volunteer", "scene": "station" } ],
+    "choiceScene": "shelterIn",
     "storyText": [
       "大野台地の集会所は避難所になっていた。仕切りも寝床も足りない。田野駅周辺の様子も、まだ誰にも分からない。",
       "幼馴染の木工場の端材が運び込まれる。「仕切りと簡易ベンチを作る。人手が要る」――主人公は袖をまくった。",
       "作業の合間、奥さんがバイオリンを弾き始めた。震える子どもたちが、少しずつ泣き止む。音楽が、避難所の張りつめた空気をほどいていく。",
       "夜、発電機の明かりの下で情報が集まった。東は奈半利・室戸方面、西は安芸・高知方面。どちらのルートにも、本州へ抜ける糸口があるという。"
     ],
+    "choice": {
+      "afterIndex": 2,
+      "promptSpk": ["hero", "calm"],
+      "prompt": "作業の合間に、ひと息ついて、誰と話そうか。",
+      "options": [
+        { "id": "c12_kids", "spk": ["hero", "calm"], "label": "子どもたちと話す",
+          "reply": [
+            "避難所の子どもたちが集まってきた。「マッドシティって、どんなところ？」「ビルがいっぱいある？」――主人公は、千葉の自宅の話をした。",
+            "帰り際、一人の子が折り紙の船を差し出した。「ぼくの船。あんたを本州まで運ぶやつ」――小さな船は、ポケットの中で少しだけ揺れた。"
+          ] },
+        { "id": "c12_elder", "spk": ["hero", "calm"], "label": "年配の避難者の話を聞く",
+          "reply": [
+            "「わしが子どもの頃にも、大きな地震があった。昭和21年の南海地震や」――年配の避難者は、遠くを見る目で語った。",
+            "「それでも人は、また浜に戻って暮らし始めた。あんたも、帰る場所があるんなら、必ず帰れる」"
+          ] },
+        { "id": "c12_board", "spk": ["hero", "calm"], "label": "掲示板で、ルートの噂を確かめる",
+          "reply": [
+            "集会所の掲示板には、手書きのメモが何枚も貼られていた。「奈半利の港に、支援船」「安芸の先で、トラックの便があるらしい」――どちらも、まだ噂の域を出ない。",
+            "メモの隅に、小さな字で書き添えがあった。「情報は、自分の目で確かめること」"
+          ] }
+      ]
+    },
     "actions": [
-      { "id": "a12_volunteer", "label": "避難所で仕切り作りと名簿整理を手伝う", "stay": true, "once": true,
+      { "id": "a12_volunteer", "label": "避難所で仕切り作りと名簿整理を手伝う", "stay": true, "once": true, "doneScene": "workshop",
         "effects": { "hp": -15, "day": 1, "battery": 40, "trust": 2 },
         "doneText": "仕切りとベンチが並び、名簿も整った。食事と寝床、発電機での充電、そして人々の信頼を得た。東と西、両ルートの情報が解放された。" },
       { "id": "a12_east", "label": "東へ進み、奈半利港から海路を探る", "reqActionDone": "a12_volunteer", "reqNote": "先に避難所を手伝うと解放", "route": "東回り（奈半利・室戸 〜 甲浦）", "nextStageId": "1-3" },
@@ -225,11 +291,37 @@ const STAGES = {
     "id": "1-3",
     "name": "1-3 奈半利港 〜 室戸岬・甲浦港",
     "sceneType": "port",
+    "scene": "portSmall",
+    "scenePlan": [ { "story": 1, "scene": "tunnel" }, { "story": 2, "scene": "portDusk" } ],
+    "choiceScene": "portDusk",
     "storyText": [
       "ごめん・なはり線の終点、奈半利。燃料不足で漁船団は身動きが取れない。それでも港には、支援物資を積んだ船が入り始めていた。",
       "荒れる太平洋岸を歩き、室戸岬を越えて、徳島県境の甲浦港へ。ここから和歌山へ向かう支援船が出る――ただし、誰でも乗れるわけではない。",
       "港では荷揚げの人手が決定的に足りていない。船の人たちは言った。「まず、手伝ってくれんか」"
     ],
+    "choice": {
+      "afterIndex": 2,
+      "promptSpk": ["hero", "calm"],
+      "prompt": "荷揚げの前に、港の人たちと言葉を交わす。",
+      "options": [
+        { "id": "c13_ship", "spk": ["hero", "calm"], "label": "支援船は、誰のために走るのか聞く",
+          "effects": { "trust": 1 }, "flag": "c13_ship",
+          "reply": [
+            "船長は煙草をくゆらせながら言った。「積んでくのは物資。帰りは、医者の要る人と、向こうへ帰る人を乗せる」",
+            "「金やない。困ったときは、お互い様や」――船長の目が、主人公を値踏みするように、少し細められた。"
+          ] },
+        { "id": "c13_sea", "spk": ["hero", "calm"], "label": "海の様子を聞く",
+          "reply": [
+            "漁師は沖を眺めて言った。「うねりは残っとる。やが、明日の朝は凪ぐ」",
+            "「室戸の岬は潮が速いき。船に弱いんやったら、今のうちに寝とけ」"
+          ] },
+        { "id": "c13_contact", "spk": ["hero", "calm"], "label": "家族へ連絡する手段がないか聞く",
+          "reply": [
+            "「役場に衛星電話が一台だけある。順番待ちやけどな」――漁師が肩をすくめた。",
+            "代わりに、港には港の伝言網があった。漁師から漁師へ、港から港へ。人の声が、細く長くリレーされていく。"
+          ] }
+      ]
+    },
     "actions": [
       { "id": "a13_volunteer", "label": "港で支援物資の荷揚げボランティアをする", "stay": true, "once": true,
         "effects": { "hp": -20, "meal": 15, "day": 1, "trust": 3 },
@@ -241,11 +333,37 @@ const STAGES = {
     "id": "1-4",
     "name": "1-4 安芸・伊尾木 〜 高知・大豊・瀬戸内",
     "sceneType": "mountain",
+    "scene": "roadside",
+    "scenePlan": [ { "story": 1, "scene": "valley" }, { "story": 2, "scene": "mountain" }, { "action": "a14_radio", "scene": "bridge" } ],
+    "choiceScene": "shrine",
     "storyText": [
       "安芸・伊尾木。海岸線は崩落し、海沿いの道は使えない。内陸へ迂回するしかない。",
       "孤立した集落では、通信が途絶えたままだった。簡易無線の中継を設営できれば、避難誘導も物資の要請も届くようになる。",
       "ここから先は四国山地の大豊、吉野川沿いを抜けるか、仁淀川沿いに山を越えて瀬戸内側へ出るか。山の向こうに、本州への道がある。"
     ],
+    "choice": {
+      "afterIndex": 2,
+      "promptSpk": ["hero", "calm"],
+      "prompt": "孤立した集落に、どう声をかけようか。",
+      "options": [
+        { "id": "c14_propose", "spk": ["hero", "anxious"], "label": "まず、無線中継の提案をする",
+          "reply": [
+            "いきなりの提案に、集落の人たちは顔を見合わせた。区長が腕を組む。「……見知らぬあんたを、どう信じろと言うんじゃ」",
+            "空気は少し固くなった。提案そのものは、間違っていないはずなのだが。"
+          ] },
+        { "id": "c14_listen", "spk": ["hero", "calm"], "label": "まず、集落の人たちの話を聞く",
+          "effects": { "trust": 1 }, "flag": "c14_listen",
+          "reply": [
+            "水のこと、薬のこと、連絡の取れない家族のこと。主人公は口を挟まず、最後まで聞いた。",
+            "やがて区長が、ぽつりと口を開いた。「――あんたの言う無線とやら、詳しく聞かせてくれんか」"
+          ] },
+        { "id": "c14_road", "spk": ["hero", "calm"], "label": "山道の様子を聞く",
+          "reply": [
+            "「大豊へ抜ける道は、落石で半分埋まっとる」――集落の古老が、杖で山のほうを指した。",
+            "「吉野川沿いなら通れる。やが、川の増水には気をつけんさい」"
+          ] }
+      ]
+    },
     "actions": [
       { "id": "a14_radio", "label": "簡易無線の中継設営ボランティアを行う", "stay": true, "once": true,
         "effects": { "battery": -15, "day": 1, "trust": 3 },
@@ -258,12 +376,40 @@ const STAGES = {
     "id": "1-8",
     "name": "1-8 本州上陸",
     "sceneType": "strait",
+    "scene": "ferryCabin",
+    "scenePlan": [ { "story": 2, "scene": "straitBridge" } ],
+    "choiceScene": "straitBridge",
     "storyText": [
       "海峡を越える。振り返れば、遠くに四国の山並み。――ついに、本州の土を踏んだ。",
       "大野台地の幼馴染一家への感謝が、胸いっぱいに広がる。あの木工場の明かりがなければ、この一歩はなかった。",
       "だが、帰り道はまだ終わらない。自宅のあるマッドシティまでは、まだ約600〜700km。寸断された列島の旅は、ここからが本番だ。",
       "主人公は東を向いた。歩ける道は、きっとどこかにつながっている。"
     ],
+    "choice": {
+      "afterIndex": 4,
+      "promptSpk": ["hero", "determined"],
+      "prompt": "本州の土を踏んで、まず何をしようか。",
+      "options": [
+        { "id": "c18_radio", "spk": ["hero", "surprised"], "label": "借りた無線で、大野台地へ無事を伝える",
+          "flag": "c18_radio",
+          "reply": [
+            "ノイズの向こうで、幼馴染の声が弾けた。「届いたぞ！　本州か、本州なんか！」",
+            "息子の「やったー！」という声と、奥さんの笑い声。電波は細く、けれど確かにつながっていた。"
+          ] },
+        { "id": "c18_letter", "spk": ["hero", "calm"], "label": "支援船の乗組員に、手紙を託す",
+          "flag": "c18_letter",
+          "reply": [
+            "ノートを一枚破り、短い手紙を書いた。無事に着いたこと。必ず帰ること。",
+            "乗組員は手紙を胸ポケットにしまった。「四国へ戻ったら、必ず渡す。――あんたも、必ず帰れよ」"
+          ] },
+        { "id": "c18_look", "spk": ["hero", "calm"], "label": "港に立ち、しばらく海と町を眺める",
+          "flag": "c18_look",
+          "reply": [
+            "潮の香り。動いているクレーン、行き交う人々。失われたと思っていた日常のかけらが、ここにはあった。",
+            "主人公は四国に背を向け、東を見た。帰り道は、まだ続く。"
+          ] }
+      ]
+    },
     "actions": [
       { "id": "a18_result", "label": "第1部リザルトを見る", "nextStageId": "RESULT" }
     ]
@@ -276,7 +422,8 @@ var FORCED_REST_HP = 30; /* 強制休養後の体力回復量は指示書に明�
 
 function initialState(){
   return { day:1, hp:80, cash:15000, battery:60, trust:0,
-           stageId:"1-1", storyIndex:0, route:"未選択", doneActions:[] };
+           stageId:"1-1", storyIndex:0, route:"未選択", doneActions:[],
+           choiceDone:{}, flags:[], restBg:false };
 }
 function clampState(s){
   if (s.hp > 100) s.hp = 100;
@@ -291,7 +438,9 @@ function clampState(s){
 function applyEffects(state, effects){
   var s = { day:state.day, hp:state.hp, cash:state.cash, battery:state.battery,
             trust:state.trust, stageId:state.stageId, storyIndex:state.storyIndex,
-            route:state.route, doneActions:state.doneActions.slice() };
+            route:state.route, doneActions:state.doneActions.slice(),
+            choiceDone:Object.assign({}, state.choiceDone || {}),
+            flags:(state.flags || []).slice(), restBg: !!state.restBg };
   if (effects){
     if (typeof effects.day === "number") s.day += effects.day;
     if (typeof effects.hp === "number") s.hp += effects.hp;
@@ -305,6 +454,7 @@ function applyEffects(state, effects){
     s.day += 1;
     s.cash = Math.max(0, s.cash - 2000);
     s.hp = FORCED_REST_HP;
+    s.restBg = true; /* 強制休養の夜営シーンを表示する */
   }
   return s;
 }
@@ -444,7 +594,15 @@ function walker(x, y){
    - mountain・strait は実素材がないためプロシージャル描画のまま
    - 画像が読み込めない場合はプロシージャル描画へフォールバックする
    ===================================================================== */
-var IMG_FILES = { coast: "bg-coast.jpg", plateau: "bg-plateau.jpg", port: "bg-port.jpg", hero: "hero-sheet.png", family: "family.png" };
+var IMG_FILES = {
+  coast: "bg-coast.jpg", plateau: "bg-plateau.jpg", house: "bg-house.jpg",
+  shelterExt: "bg-shelter-ext.jpg", shelterWood: "bg-shelter-wood.jpg", station: "bg-station.jpg",
+  portSmall: "bg-port-small.jpg", tunnel: "bg-tunnel.jpg", portDusk: "bg-port-dusk.jpg",
+  roadside: "bg-roadside.jpg", mountainBg: "bg-mountain.jpg", bridge: "bg-bridge.jpg",
+  shrine: "bg-shrine.jpg", workshop: "bg-workshop.jpg",
+  ferryCabin: "bg-ferry-cabin.jpg", straitBridge: "bg-strait-bridge.jpg", valley: "bg-valley.jpg", plateauNight: "bg-plateau-night.jpg",
+  chars: "chars-side.png", bustsHero: "busts-hero.png", bustsFamily: "busts-family.png", items: "items.png"
+};
 var IMG = {};
 var HERO_OK = false;
 Object.keys(IMG_FILES).forEach(function(k){
@@ -452,15 +610,41 @@ Object.keys(IMG_FILES).forEach(function(k){
   IMG[k] = { img: im, ok: false };
   im.onload = function(){
     IMG[k].ok = true;
-    if (k === "hero") HERO_OK = true;
-    try { drawScene(currentSceneType()); } catch(e) {}
+    if (k === "chars") HERO_OK = true;
+    try { drawScene(currentSceneKey()); } catch(e) {}
+    if (k === "bustsHero" || k === "bustsFamily"){ try { renderStory(); } catch(e) {} }
   };
   im.src = IMG_FILES[k];
 });
-var BG_FOR_TYPE = { seawall: "coast", plateau_workshop: "plateau", shelter: "plateau", port: "port" };
-var GROUND = {
-  seawall: { x: 150, y: 330 }, plateau_workshop: { x: 190, y: 335 }, shelter: { x: 190, y: 335 },
-  port: { x: 300, y: 330 }, mountain: { x: 170, y: 332 }, strait: { x: 320, y: 340 }
+/* シーン定義：bg=背景画像キー、proc=画像欠落時のプロシージャル種別、
+   ground=主人公の足元（canvas座標）、family=家族3人の表示 */
+var SCENES = {
+  coast:      { bg: "coast",      proc: "seawall",          ground: { x: 150, y: 330 } },
+  plateau:    { bg: "plateau",    proc: "plateau_workshop", ground: { x: 190, y: 335 }, family: true },
+  house:      { bg: "house",      proc: "plateau_workshop", ground: { x: 170, y: 322 }, family: true },
+  shelterExt: { bg: "shelterExt", proc: "shelter",          ground: { x: 200, y: 333 } },
+  shelterIn:  { bg: "shelterWood", proc: "shelter",         ground: { x: 200, y: 336 }, family: true },
+  station:    { bg: "station",    proc: "shelter",          ground: { x: 210, y: 264 } },
+  portSmall:  { bg: "portSmall",  proc: "port",             ground: { x: 300, y: 330 } },
+  tunnel:     { bg: "tunnel",     proc: "mountain",         ground: { x: 210, y: 334 } },
+  portDusk:   { bg: "portDusk",   proc: "port",             ground: { x: 300, y: 330 } },
+  roadside:   { bg: "roadside",   proc: "mountain",         ground: { x: 210, y: 332 } },
+  mountain:   { bg: "mountainBg", proc: "mountain",         ground: { x: 180, y: 332 } },
+  bridge:     { bg: "bridge",     proc: "mountain",         ground: { x: 200, y: 336 } },
+  shrine:     { bg: "shrine",     proc: "mountain",         ground: { x: 200, y: 334 } },
+  workshop:   { bg: "workshop",   proc: "plateau_workshop", ground: { x: 210, y: 338 } },
+  ferryCabin: { bg: "ferryCabin", proc: "strait",           ground: { x: 320, y: 336 } },
+  straitBridge: { bg: "straitBridge", proc: "strait",       vista: true },
+  valley:     { bg: "valley",     proc: "mountain",         ground: { x: 200, y: 330 } },
+  restNight:  { bg: "plateauNight", proc: "plateau_workshop", ground: { x: 200, y: 334 } }
+};
+/* chars-side.png の行レイアウト（行ごとに [stand, walkA, walkB] の3セル、底辺接地）
+   dispH は表示高（canvas px）。家族は原画比率に合わせた高さで並べる */
+var CHAR_ROWS = {
+  hero:   { y: 0,   cellW: 144, cellH: 293, dispH: 150 },
+  friend: { y: 293, cellW: 143, cellH: 287, dispH: 146 },
+  wife:   { y: 580, cellW: 145, cellH: 275, dispH: 140 },
+  son:    { y: 855, cellW: 106, cellH: 196, dispH: 100 }
 };
 var walkAnim = { t0: 0, token: 0 };
 function startWalkAnim(){
@@ -468,7 +652,7 @@ function startWalkAnim(){
   var token = ++walkAnim.token;
   function tick(){
     if (token !== walkAnim.token) return;
-    try { drawScene(currentSceneType()); } catch(e) { return; }
+    try { drawScene(currentSceneKey()); } catch(e) { return; }
     if (performance.now() - walkAnim.t0 < 1050) requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -478,32 +662,64 @@ function drawCover(im){
   var w = im.naturalWidth * s, hh = im.naturalHeight * s;
   cx.drawImage(im, (640 - w) / 2, (360 - hh) / 2, w, hh);
 }
-function drawCharacters(type){
-  if (!IMG.hero || !IMG.hero.ok) return;
-  var g = GROUND[type] || { x: 320, y: 332 };
-  var H = 150, cellW = 164, cellH = 326, dw = cellW * H / cellH;
+function groundShadow(x, y, rx){
+  cx.save();
+  cx.fillStyle = "rgba(0,0,0,0.30)";
+  cx.beginPath();
+  cx.ellipse(x, y + 3, rx, 5.5, 0, 0, Math.PI * 2);
+  cx.fill();
+  cx.restore();
+}
+function drawChar(name, cell, centerX, groundY){
+  var m = CHAR_ROWS[name];
+  var dw = m.cellW * m.dispH / m.cellH;
+  groundShadow(centerX, groundY, dw * 0.42);
+  cx.drawImage(IMG.chars.img, cell * m.cellW, m.y, m.cellW, m.cellH,
+               centerX - dw / 2, groundY - m.dispH, dw, m.dispH);
+}
+function drawCharacters(sceneKey){
+  if (!IMG.chars || !IMG.chars.ok) return;
+  var sc = SCENES[sceneKey] || SCENES.coast;
+  if (sc.vista) return; /* 眺望シーン（海峡の大橋）では人物を描かない */
+  var g = sc.ground;
   var elapsed = performance.now() - walkAnim.t0;
   var cell = 0, cxOff = 0;
   if (walkAnim.t0 && elapsed < 1000){
     cxOff = -90 * (1 - elapsed / 1000);
     cell = (Math.floor(elapsed / 140) % 2 === 0) ? 1 : 2;
   }
-  if ((type === "plateau_workshop" || type === "shelter") && IMG.family && IMG.family.ok){
-    var fim = IMG.family.img, fh = H, fw = fim.naturalWidth * fh / fim.naturalHeight;
-    cx.drawImage(fim, 430 - fw / 2, g.y - fh, fw, fh);
+  if (sc.family){
+    drawChar("son", 0, g.x + 268, g.y);
+    drawChar("wife", 0, g.x + 205, g.y);
+    drawChar("friend", 0, g.x + 128, g.y);
   }
-  cx.drawImage(IMG.hero.img, cell * cellW, 0, cellW, cellH, g.x + cxOff - dw / 2, g.y - H, dw, H);
+  drawChar("hero", cell, g.x + cxOff, g.y);
 }
-function drawScene(type){
-  var key = BG_FOR_TYPE[type];
-  if (key && IMG[key] && IMG[key].ok){
+function drawScene(sceneKey){
+  var sc = SCENES[sceneKey] || SCENES.coast;
+  if (sc.bg && IMG[sc.bg] && IMG[sc.bg].ok){
     cx.clearRect(0, 0, 640, 360);
-    drawCover(IMG[key].img);
-    drawCharacters(type);
+    drawCover(IMG[sc.bg].img);
   } else {
-    drawProcedural(type);
-    drawCharacters(type);
+    drawProcedural(sc.proc);
   }
+  drawCharacters(sceneKey);
+}
+/* アクション完了直後の1ビートだけ見せる背景（実行時のみ保持・保存しない） */
+var beatScene = null;
+function currentSceneKey(){
+  var st = STAGES[state.stageId];
+  if (state.restBg) return "restNight";
+  if (beatScene) return beatScene;
+  if (st.choiceScene && ((choiceFlow && choiceFlow.stageId === state.stageId) || choicePending(st))) return st.choiceScene;
+  var key = st.scene || "coast";
+  var plan = st.scenePlan || [];
+  for (var i = 0; i < plan.length; i++){
+    var r = plan[i];
+    if (typeof r.story === "number" && state.storyIndex >= r.story) key = r.scene;
+    if (r.action && state.doneActions.indexOf(r.action) >= 0) key = r.scene;
+  }
+  return key;
 }
 
 function drawProcedural(type){
@@ -590,6 +806,13 @@ function loadSave(){
     if (!raw) return null;
     var s = JSON.parse(raw);
     if (!s || !STAGES[s.stageId]) return null;
+    /* 旧セーブ互換：後から追加されたフィールドは既定値で補う */
+    if (!Array.isArray(s.doneActions)) s.doneActions = [];
+    if (!s.choiceDone || typeof s.choiceDone !== "object") s.choiceDone = {};
+    if (!Array.isArray(s.flags)) s.flags = [];
+    if (typeof s.storyIndex !== "number") s.storyIndex = 0;
+    if (typeof s.route !== "string") s.route = "未選択";
+    if (typeof s.restBg !== "boolean") s.restBg = false;
     return s;
   } catch(e) { return null; }
 }
@@ -604,30 +827,140 @@ function renderStatus(){
   $("stBat").textContent = state.battery + "%";
   $("stTrust").textContent = state.trust;
 }
-function currentSceneType(){
-  var st = STAGES[state.stageId];
-  if (st.sceneSwitch && state.storyIndex >= st.sceneSwitch.index) return st.sceneSwitch.sceneType;
-  return st.sceneType;
-}
 function renderStage(){
   var st = STAGES[state.stageId];
   renderStatus();
   $("locName").textContent = st.name;
-  drawScene(currentSceneType());
+  drawScene(currentSceneKey());
   renderStory();
+}
+/* ---------- 会話選択肢（choice）エンジン ----------
+   ステージの storyText を afterIndex 本読み終えた時点で一度だけ提示する。
+   選択すると応答テキスト（reply）をタップ送りで表示し、任意で小効果と
+   フラグを適用してから、通常の物語／アクションへ合流する。
+   応答の進行状態は実行時のみ保持し、保存しない（途中セーブはステージ頭から）。 */
+var choiceFlow = null; /* {stageId, opt, index} */
+
+function choicePending(st){
+  return !!(st.choice && !(state.choiceDone || {})[state.stageId] &&
+            state.storyIndex >= st.choice.afterIndex);
 }
 function renderStory(){
   var st = STAGES[state.stageId];
+  if (choiceFlow && choiceFlow.stageId === state.stageId){
+    var rep = choiceFlow.opt.reply || [];
+    if (choiceFlow.index < rep.length){
+      setBust(choiceFlow.opt.spk);
+      $("storyText").textContent = rep[choiceFlow.index];
+      $("nextHint").style.display = "";
+      $("actionBtns").innerHTML = "";
+      return;
+    }
+    finishChoice();
+    return;
+  }
+  if (choicePending(st)){
+    setBust(st.choice.promptSpk);
+    $("storyText").textContent = st.choice.prompt || "―― どうする？";
+    $("nextHint").style.display = "none";
+    renderChoiceOptions(st);
+    return;
+  }
   var finished = state.storyIndex >= st.storyText.length;
   if (!finished){
+    setBust(null);
     $("storyText").textContent = st.storyText[state.storyIndex];
     $("nextHint").style.display = "";
     $("actionBtns").innerHTML = "";
   } else {
+    setBust(null);
     $("storyText").textContent = st.doneText || "―― どうする？";
     $("nextHint").style.display = "none";
     renderActions();
+    maybeShowItems();
   }
+}
+function renderChoiceOptions(st){
+  var wrap = $("actionBtns");
+  wrap.innerHTML = "";
+  st.choice.options.forEach(function(opt){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn";
+    b.dataset.choice = opt.id;
+    var label = opt.label;
+    if (opt.effects && opt.effects.trust) label += "（信頼+" + opt.effects.trust + "）";
+    b.appendChild(document.createTextNode(label));
+    b.addEventListener("click", function(){ onChoice(opt); });
+    wrap.appendChild(b);
+  });
+}
+function onChoice(opt){
+  sfxTap();
+  if (opt.effects) state = applyEffects(state, opt.effects);
+  if (opt.flag && state.flags.indexOf(opt.flag) < 0) state.flags.push(opt.flag);
+  choiceFlow = { stageId: state.stageId, opt: opt, index: 0 };
+  renderStatus();
+  renderStory();
+}
+function finishChoice(){
+  if (!state.choiceDone) state.choiceDone = {};
+  state.choiceDone[state.stageId] = true;
+  choiceFlow = null;
+  saveGame();
+  renderStage();
+}
+/* ---------- バスト（会話時の顔グラフィック） ----------
+   busts-hero.png: 1行4セル [calm, determined, anxious, surprised]（セル416×472）
+   busts-family.png: 3行2セル 行=[friend, wife, son] 列=[anxious, determined]（セル372×348）
+   物語の通常文では表示しない。選択肢のプロンプトと応答文でのみ話者を表示する。 */
+var BUST_HERO = { calm: 0, determined: 1, anxious: 2, surprised: 3 };
+var BUST_FAMILY = { friend: 0, wife: 1, son: 2 };
+function setBust(spk){
+  var box = $("bustBox"), img = $("bustImg");
+  var off = function(){ box.classList.add("hidden"); $("storyBox").classList.remove("hasBust"); };
+  if (!spk){ off(); return; }
+  var isHero = spk[0] === "hero";
+  var rec = isHero ? IMG.bustsHero : IMG.bustsFamily;
+  if (!rec || !rec.ok){ off(); return; }
+  var cellW, cellH, col, row;
+  if (isHero){ cellW = 416; cellH = 472; col = BUST_HERO[spk[1]] || 0; row = 0; }
+  else { cellW = 372; cellH = 348; row = BUST_FAMILY[spk[0]] || 0; col = (spk[1] === "determined") ? 1 : 0; }
+  var H = 84, s = H / cellH;
+  img.style.width = Math.round(cellW * s) + "px";
+  img.style.height = H + "px";
+  img.style.backgroundImage = "url(" + (isHero ? "busts-hero.png" : "busts-family.png") + ")";
+  img.style.backgroundSize = Math.round(rec.img.naturalWidth * s) + "px " + Math.round(rec.img.naturalHeight * s) + "px";
+  img.style.backgroundPosition = Math.round(-col * cellW * s) + "px " + Math.round(-row * cellH * s) + "px";
+  box.classList.remove("hidden");
+  $("storyBox").classList.add("hasBust");
+}
+/* ---------- 支給品パネル（1-1 旅支度完了時に1回だけ表示） ---------- */
+var ITEM_LABELS = ["地図", "ラジオ", "懐中電灯", "救急セット", "水", "缶詰", "工具"];
+function buildItemsPanel(){
+  var grid = $("itemsGrid");
+  if (!grid || grid.childElementCount) return;
+  ITEM_LABELS.forEach(function(lab, i){
+    var d = document.createElement("div"); d.className = "itemCell";
+    var ic = document.createElement("div"); ic.className = "itemIcon";
+    var s = 56 / 315; /* items.png セル303×315を高さ56pxで表示 */
+    ic.style.backgroundImage = "url(items.png)";
+    ic.style.backgroundSize = Math.round(2121 * s) + "px " + Math.round(315 * s) + "px";
+    ic.style.backgroundPosition = Math.round(-i * 303 * s) + "px 0px";
+    ic.style.width = Math.round(303 * s) + "px"; ic.style.height = "56px";
+    var t = document.createElement("div"); t.className = "itemLab"; t.textContent = lab;
+    d.appendChild(ic); d.appendChild(t); grid.appendChild(d);
+  });
+}
+function maybeShowItems(){
+  if (state.stageId !== "1-1") return;
+  if ((state.flags || []).indexOf("items_seen") >= 0) return;
+  buildItemsPanel();
+  $("itemsPanel").classList.remove("hidden");
+}
+function dismissItems(){
+  if ($("itemsPanel").classList.contains("hidden")) return;
+  $("itemsPanel").classList.add("hidden");
+  if (state.flags.indexOf("items_seen") < 0){ state.flags.push("items_seen"); saveGame(); }
 }
 function renderActions(){
   var st = STAGES[state.stageId];
@@ -663,6 +996,7 @@ function renderActions(){
 }
 function onAction(a){
   sfxTap();
+  dismissItems();
   if (!checkReq(state, a)) return;
   var rawHp = state.hp + ((a.effects && a.effects.hp) || 0) + ((a.effects && a.effects.meal) || 0);
   var forcedRest = !!(a.effects && rawHp <= 0);
@@ -677,6 +1011,7 @@ function onAction(a){
   }
   if (a.stay){
     state.storyIndex = STAGES[state.stageId].storyText.length; /* 物語を読み終えた位置のまま選択肢を更新 */
+    if (a.doneScene && !forcedRest) beatScene = a.doneScene; /* 完了ビートの背景（例：1-2 ボランティア→木工場） */
     saveGame();
     renderStage();
     return;
@@ -685,6 +1020,8 @@ function onAction(a){
   if (a.nextStageId){
     state.stageId = a.nextStageId;
     state.storyIndex = 0;
+    state.restBg = false;
+    beatScene = null;
     delete STAGES[state.stageId].doneText;
     sfxWave();
     saveGame();               /* ステージ到達時に自動保存 */
@@ -692,12 +1029,30 @@ function onAction(a){
     startWalkAnim();
   }
 }
+$("itemsPanel").addEventListener("click", function(ev){
+  ev.stopPropagation();
+  dismissItems();
+});
 $("storyBox").addEventListener("click", function(){
+  if (!$("itemsPanel").classList.contains("hidden")){ dismissItems(); return; }
   var st = STAGES[state.stageId];
+  if (choiceFlow && choiceFlow.stageId === state.stageId){
+    choiceFlow.index++;
+    sfxTap();
+    renderStory();
+    return;
+  }
+  if (choicePending(st)) return; /* 選択待ちの間はタップで物語を進めない */
+  if (beatScene){ /* 完了ビートの背景を確認したら次の背景へ */
+    beatScene = null;
+    sfxTap();
+    drawScene(currentSceneKey());
+    return;
+  }
   if (state.storyIndex < st.storyText.length){
     state.storyIndex++;
     sfxTap();
-    drawScene(currentSceneType());
+    drawScene(currentSceneKey());
     renderStory();
   }
 });
@@ -740,6 +1095,11 @@ function showResult(){
   $("rHp").textContent = state.hp;
   $("rCash").textContent = fmtCash(state.cash);
   $("rBat").textContent = state.battery + "%";
+  var fl = state.flags || [];
+  $("rContact").textContent =
+    fl.indexOf("c18_radio") >= 0 ? "無線で伝えた" :
+    fl.indexOf("c18_letter") >= 0 ? "手紙を託した" :
+    fl.indexOf("c18_look") >= 0 ? "港から四国を望んだ" : "―";
   $("gameScreen").style.display = "none";
   $("resultScreen").style.display = "flex";
 }
@@ -768,6 +1128,8 @@ function startGame(fromSave){
   $("titleScreen").style.display = "none";
   $("resultScreen").style.display = "none";
   $("gameScreen").style.display = "flex";
+  choiceFlow = null;
+  beatScene = null;
   saveGame();
   renderStage();
   startWalkAnim();
