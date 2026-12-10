@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TANO — The Long Road to Mad City</title>
+<style>
+  :root{
+    --navy:#0d1b2e; --navy2:#13263f; --slate:#2b3a4d; --slate2:#3d5069;
+    --amber:#f2a93b; --amber2:#ffcf7a; --white:#f5f1e8; --muted:#9db2c8;
+    --danger:#e0654f;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:#060d18; color:var(--white);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    display:flex; justify-content:center;
+  }
+  #app{width:100%; max-width:430px; min-width:0; height:100dvh; display:flex; flex-direction:column; background:var(--navy); position:relative; overflow:hidden;}
+
+  /* ---------- 共通ボタン（サイズ統一・枠いっぱい・折り返しなし・左詰め） ---------- */
+  .btn{
+    display:block; width:100%; height:52px; padding:0 16px;
+    background:var(--slate); color:var(--white);
+    border:2px solid var(--slate2); border-radius:6px;
+    font-size:15px; font-weight:700; text-align:left;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    cursor:pointer; font-family:inherit;
+  }
+  .btn:active{background:var(--slate2);}
+  .btn.primary{background:#6b4a12; border-color:var(--amber); color:var(--amber2);}
+  .btn:disabled{opacity:.38; cursor:default;}
+  .btn .req{display:block; font-size:11px; font-weight:400; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .btnwrap{display:flex; flex-direction:column; gap:10px; width:100%;}
+
+  /* ---------- タイトル画面 ---------- */
+  #titleScreen{flex:1; display:flex; flex-direction:column; padding:18px 20px 28px; position:relative;
+    background:linear-gradient(180deg,#0a1626 0%,#12283f 55%,#1d3a52 78%,#7a4b21 130%);}
+  #bgmToggle{
+    position:absolute; top:14px; right:14px; width:auto; height:40px; padding:0 14px;
+    font-size:13px; text-align:center; background:rgba(19,38,63,.85);
+  }
+  .titleSpacer{flex:1;}
+  #titleLogo{text-align:left; margin-bottom:8px;}
+  #titleLogo .tano{
+    font-size:76px; font-weight:900; letter-spacing:.14em; line-height:1;
+    color:var(--white); text-shadow:4px 4px 0 #060d18, 0 0 26px rgba(242,169,59,.35);
+  }
+  #titleLogo .sub{margin-top:10px; font-size:15px; letter-spacing:.22em; color:var(--amber2); font-weight:700;}
+  #titleLogo .catch{margin-top:14px; font-size:12.5px; line-height:1.7; color:var(--muted);}
+  #gateGuide{display:none; margin:14px 0 0; font-size:13px; color:var(--amber2); letter-spacing:.06em;}
+  #titleBtns{margin-top:22px;}
+
+  /* ---------- ゲーム画面 ---------- */
+  #gameScreen{flex:1; display:none; flex-direction:column; min-height:0;}
+  #statusBar{
+    display:flex; gap:0; background:var(--navy2); border-bottom:2px solid var(--slate2);
+    padding:8px 10px; font-size:12px; font-weight:700;
+  }
+  #statusBar .cell{flex:1; text-align:center; white-space:nowrap;}
+  #statusBar .lab{display:block; font-size:9.5px; color:var(--muted); letter-spacing:.12em; font-weight:400;}
+  #statusBar .val{color:var(--white);}
+  #statusBar .val.amber{color:var(--amber2);}
+  #sceneWrap{position:relative; background:#081120;}
+  #scene{display:block; width:100%; aspect-ratio:16/9;}
+  #locBar{
+    display:flex; align-items:center; gap:8px; padding:8px 12px;
+    background:var(--navy2); border-bottom:2px solid var(--slate2);
+    font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden;
+  }
+  #locName{flex:1; overflow:hidden; text-overflow:ellipsis;}
+  #mapBtn{width:auto; height:36px; padding:0 12px; font-size:12.5px; text-align:center; flex:none;}
+  #storyBox{
+    flex:1; min-height:96px; margin:12px; padding:14px 16px;
+    background:#0a1524; border:2px solid var(--slate2); border-radius:6px;
+    font-size:15px; line-height:1.85; cursor:pointer; position:relative;
+  }
+  #storyBox .nextHint{position:absolute; right:12px; bottom:8px; font-size:11px; color:var(--amber); animation:blink 1.2s infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  #actionArea{padding:0 12px 16px;}
+
+  /* ---------- リザルト画面 ---------- */
+  #resultScreen{flex:1; display:none; flex-direction:column; padding:24px 20px 28px; background:linear-gradient(180deg,#0a1626,#1d3a52);}
+  #resultScreen h2{font-size:24px; letter-spacing:.1em; color:var(--amber2); margin-bottom:6px;}
+  #resultScreen .rsub{font-size:13px; color:var(--muted); margin-bottom:22px; line-height:1.7;}
+  .rtable{width:100%; border-collapse:collapse; margin-bottom:26px; font-size:15px;}
+  .rtable td{padding:11px 10px; border-bottom:1px solid var(--slate2);}
+  .rtable td.k{color:var(--muted); width:42%;}
+  .rtable td.v{font-weight:700; text-align:right;}
+
+  /* ---------- ルートマップ ---------- */
+  #mapModal{
+    display:none; position:absolute; inset:0; background:rgba(4,9,17,.88);
+    z-index:20; padding:22px 18px; overflow-y:auto;
+  }
+  #mapModal h3{font-size:17px; letter-spacing:.08em; color:var(--amber2); margin-bottom:4px;}
+  #mapModal .msub{font-size:12px; color:var(--muted); margin-bottom:16px; line-height:1.6;}
+  .mapNode{
+    border:2px solid var(--slate2); background:var(--navy2); border-radius:6px;
+    padding:10px 12px; font-size:13.5px; font-weight:700;
+  }
+  .mapNode small{display:block; font-weight:400; color:var(--muted); font-size:11.5px; margin-top:2px;}
+  .mapNode.current{border-color:var(--amber); color:var(--amber2);}
+  .mapNode.done{opacity:.55;}
+  .mapArrow{text-align:center; color:var(--amber); font-size:15px; line-height:1.5;}
+  .mapBranch{display:flex; gap:10px;}
+  .mapBranch .mapNode{flex:1;}
+  #mapClose{margin-top:18px;}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== タイトル画面 ===== -->
+  <section id="titleScreen">
+    <button id="bgmToggle" class="btn" type="button">♪ BGM: ON</button>
+    <div class="titleSpacer"></div>
+    <div id="titleLogo">
+      <div class="tano">TANO</div>
+      <div class="sub">The Long Road to Mad City</div>
+      <div class="catch">海辺の実家から、高台の大野台地へ。<br>そして、寸断された800kmの列島を越えて、自宅のあるマッドシティへ。</div>
+    </div>
+    <p id="gateGuide">♪ もう一度タップして出発</p>
+    <div id="titleBtns" class="btnwrap">
+      <button id="startBtn" class="btn primary" type="button">はじめる</button>
+      <button id="continueBtn" class="btn" type="button">つづける</button>
+    </div>
+  </section>
+
+  <!-- ===== ゲーム画面 ===== -->
+  <section id="gameScreen">
+    <div id="statusBar">
+      <div class="cell"><span class="lab">DAY</span><span class="val amber" id="stDay">1日目</span></div>
+      <div class="cell"><span class="lab">体力 HP</span><span class="val" id="stHp">80</span></div>
+      <div class="cell"><span class="lab">現金 CASH</span><span class="val" id="stCash">15,000円</span></div>
+      <div class="cell"><span class="lab">バッテリー</span><span class="val" id="stBat">60%</span></div>
+      <div class="cell"><span class="lab">信頼 TRUST</span><span class="val" id="stTrust">0</span></div>
+    </div>
+    <div id="sceneWrap"><canvas id="scene" width="640" height="360"></canvas></div>
+    <div id="locBar"><span id="locName">—</span><button id="mapBtn" class="btn" type="button">ルートマップ</button></div>
+    <div id="storyBox"><span id="storyText"></span><span class="nextHint" id="nextHint">▼ タップ</span></div>
+    <div id="actionArea"><div id="actionBtns" class="btnwrap"></div></div>
+  </section>
+
+  <!-- ===== リザルト画面 ===== -->
+  <section id="resultScreen">
+    <h2>第1部 クリア</h2>
+    <p class="rsub">本州上陸 ― 土佐・四国脱出編、完。<br>物語は第2部「瀬戸内・近畿縦断編」へ続く。</p>
+    <table class="rtable">
+      <tr><td class="k">経過日数</td><td class="v" id="rDays">—</td></tr>
+      <tr><td class="k">信頼 TRUST</td><td class="v" id="rTrust">—</td></tr>
+      <tr><td class="k">選択ルート</td><td class="v" id="rRoute">—</td></tr>
+      <tr><td class="k">体力 HP</td><td class="v" id="rHp">—</td></tr>
+      <tr><td class="k">現金 CASH</td><td class="v" id="rCash">—</td></tr>
+      <tr><td class="k">バッテリー</td><td class="v" id="rBat">—</td></tr>
+    </table>
+    <div class="btnwrap">
+      <button id="toTitleBtn" class="btn primary" type="button">タイトルへ戻る</button>
+    </div>
+  </section>
+
+  <!-- ===== ルートマップ（モーダル） ===== -->
+  <div id="mapModal">
+    <h3>全体ルートマップ ― 第1部</h3>
+    <p class="msub">田野町（高知県安芸郡）から本州上陸まで。現在地はアンバー色で表示されます。第2部以降は未収録です。</p>
+    <div id="mapNodes"></div>
+    <button id="mapClose" class="btn primary" type="button">閉じる</button>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   TANO ― 第1部プロトタイプ（単一HTML・依存ゼロ）
+   進行エンジンと台本データ（STAGES）を分離したデータ駆動構造。
+   ===================================================================== */
+
+/* ---------- 台本データ（STAGES：JSON構造） ---------- */
+const STAGES = {
+  "1-1": {
+    "id": "1-1",
+    "name": "1-1 田野町・海辺の実家 〜 大野台地",
+    "sceneType": "seawall",
+    "sceneSwitch": { "index": 3, "sceneType": "plateau_workshop" },
+    "storyText": [
+      "――激しい揺れが、海辺の実家を襲った。直後に大津波警報。主人公は家を飛び出し、高台の大野台地へ向けて坂道を駆け上がった。",
+      "防潮堤の向こうで、白い波が国道を呑んでいく。携帯電話は圏外。列島の大動脈が、今まさに寸断されようとしていた。",
+      "大野台地に着くと、幼馴染が駆け寄ってきた。地元の土木事務所に勤務し（普段は車通勤）、自宅の敷地には趣味の木工・大工仕事のための木工場がある。こぢんまりとした田んぼと畑も営む、パーカッショニストでもある男だ。",
+      "「無事でよかった」――木工場の前で、バイオリニストの奥さんと、小学生の息子が手を振っている。ここが、最初の拠点になる。",
+      "土木事務所の知見は冷徹だった。「国道55号はあちこちで寸断。鉄道も止まった。主要な橋もいくつか落ちとる。――東へ帰るなら、普通の道はもうないと思ってくれ」",
+      "それでも、木工場の資材と田畑の備蓄がある。おにぎり、手回し充電器、保存食、そして現金の補充。幼馴染一家の支えで、長い帰り道への旅支度が整った。"
+    ],
+    "actions": [
+      { "id": "a11_go", "label": "大野台地の避難所を手伝う", "nextStageId": "1-2" }
+    ]
+  },
+  "1-2": {
+    "id": "1-2",
+    "name": "1-2 大野台地・避難所 〜 田野駅周辺",
+    "sceneType": "shelter",
+    "storyText": [
+      "大野台地の集会所は避難所になっていた。仕切りも寝床も足りない。田野駅周辺の様子も、まだ誰にも分からない。",
+      "幼馴染の木工場の端材が運び込まれる。「仕切りと簡易ベンチを作る。人手が要る」――主人公は袖をまくった。",
+      "作業の合間、奥さんがバイオリンを弾き始めた。震える子どもたちが、少しずつ泣き止む。音楽が、避難所の張りつめた空気をほどいていく。",
+      "夜、発電機の明かりの下で情報が集まった。東は奈半利・室戸方面、西は安芸・高知方面。どちらのルートにも、本州へ抜ける糸口があるという。"
+    ],
+    "actions": [
+      { "id": "a12_volunteer", "label": "避難所で仕切り作りと名簿整理を手伝う", "stay": true, "once": true,
+        "effects": { "hp": -15, "day": 1, "battery": 40, "trust": 2 },
+        "doneText": "仕切りとベンチが並び、名簿も整った。食事と寝床、発電機での充電、そして人々の信頼を得た。東と西、両ルートの情報が解放された。" },
+      { "id": "a12_east", "label": "東へ進み、奈半利港から海路を探る", "reqActionDone": "a12_volunteer", "reqNote": "先に避難所を手伝うと解放", "route": "東回り（奈半利・室戸 〜 甲浦）", "nextStageId": "1-3" },
+      { "id": "a12_west", "label": "西へ進み、安芸経由で山越え・瀬戸内ルートを探る", "reqActionDone": "a12_volunteer", "reqNote": "先に避難所を手伝うと解放", "route": "西・中央回り（安芸 〜 瀬戸内）", "nextStageId": "1-4" }
+    ]
+  },
+  "1-3": {
+    "id": "1-3",
+    "name": "1-3 奈半利港 〜 室戸岬・甲浦港",
+    "sceneType": "port",
+    "storyText": [
+      "ごめん・なはり線の終点、奈半利。燃料不足で漁船団は身動きが取れない。それでも港には、支援物資を積んだ船が入り始めていた。",
+      "荒れる太平洋岸を歩き、室戸岬を越えて、徳島県境の甲浦港へ。ここから和歌山へ向かう支援船が出る――ただし、誰でも乗れるわけではない。",
+      "港では荷揚げの人手が決定的に足りていない。船の人たちは言った。「まず、手伝ってくれんか」"
+    ],
+    "actions": [
+      { "id": "a13_volunteer", "label": "港で支援物資の荷揚げボランティアをする", "stay": true, "once": true,
+        "effects": { "hp": -20, "meal": 15, "day": 1, "trust": 3 },
+        "doneText": "一日中、物資を運び続けた。港の食堂で温かい食事が支給され、船長が言った。「あんたなら、乗せてやれる」" },
+      { "id": "a13_ship", "label": "和歌山行きの支援船に同乗を頼む", "reqTrust": 4, "reqNote": "条件：信頼4以上", "nextStageId": "1-8" }
+    ]
+  },
+  "1-4": {
+    "id": "1-4",
+    "name": "1-4 安芸・伊尾木 〜 高知・大豊・瀬戸内",
+    "sceneType": "mountain",
+    "storyText": [
+      "安芸・伊尾木。海岸線は崩落し、海沿いの道は使えない。内陸へ迂回するしかない。",
+      "孤立した集落では、通信が途絶えたままだった。簡易無線の中継を設営できれば、避難誘導も物資の要請も届くようになる。",
+      "ここから先は四国山地の大豊、吉野川沿いを抜けるか、仁淀川沿いに山を越えて瀬戸内側へ出るか。山の向こうに、本州への道がある。"
+    ],
+    "actions": [
+      { "id": "a14_radio", "label": "簡易無線の中継設営ボランティアを行う", "stay": true, "once": true,
+        "effects": { "battery": -15, "day": 1, "trust": 3 },
+        "doneText": "中継が開通し、集落に外部の声が届いた。輸送担当者が言った。「徳島・鳴門行きの緊急輸送トラックに、空きができた」" },
+      { "id": "a14_truck", "label": "四国山地を越え、徳島・鳴門の緊急輸送トラックに同乗する", "reqTrust": 4, "reqNote": "条件：信頼4以上", "nextStageId": "1-8" },
+      { "id": "a14_ferry", "label": "仁淀川沿いに山を越え、松山・今治からフェリーに乗る", "reqCash": 8000, "reqHp": 30, "reqNote": "条件：現金8,000円以上、体力30以上", "nextStageId": "1-8" }
+    ]
+  },
+  "1-8": {
+    "id": "1-8",
+    "name": "1-8 本州上陸",
+    "sceneType": "strait",
+    "storyText": [
+      "海峡を越える。振り返れば、遠くに四国の山並み。――ついに、本州の土を踏んだ。",
+      "大野台地の幼馴染一家への感謝が、胸いっぱいに広がる。あの木工場の明かりがなければ、この一歩はなかった。",
+      "だが、帰り道はまだ終わらない。自宅のあるマッドシティまでは、まだ約600〜700km。寸断された列島の旅は、ここからが本番だ。",
+      "主人公は東を向いた。歩ける道は、きっとどこかにつながっている。"
+    ],
+    "actions": [
+      { "id": "a18_result", "label": "第1部リザルトを見る", "nextStageId": "RESULT" }
+    ]
+  }
+};
+
+/* ---------- 純粋ロジック（エンジンと検証で共用） ---------- */
+var SAVE_KEY = "nono_tano_save";
+var FORCED_REST_HP = 30; /* 強制休養後の体力回復量は指示書に明記なし（BUILD_NOTES参照） */
+
+function initialState(){
+  return { day:1, hp:80, cash:15000, battery:60, trust:0,
+           stageId:"1-1", storyIndex:0, route:"未選択", doneActions:[] };
+}
+function clampState(s){
+  if (s.hp > 100) s.hp = 100;
+  if (s.hp < 0) s.hp = 0;
+  if (s.battery > 100) s.battery = 100;
+  if (s.battery < 0) s.battery = 0;
+  if (s.cash < 0) s.cash = 0;
+  if (s.trust < 0) s.trust = 0;
+  return s;
+}
+/* 効果適用＋強制休養（HP 0 → +1日、現金-2,000円・下限0） */
+function applyEffects(state, effects){
+  var s = { day:state.day, hp:state.hp, cash:state.cash, battery:state.battery,
+            trust:state.trust, stageId:state.stageId, storyIndex:state.storyIndex,
+            route:state.route, doneActions:state.doneActions.slice() };
+  if (effects){
+    if (typeof effects.day === "number") s.day += effects.day;
+    if (typeof effects.hp === "number") s.hp += effects.hp;
+    if (typeof effects.meal === "number") s.hp += effects.meal; /* 食事支給による回復 */
+    if (typeof effects.cash === "number") s.cash += effects.cash;
+    if (typeof effects.battery === "number") s.battery += effects.battery;
+    if (typeof effects.trust === "number") s.trust += effects.trust;
+  }
+  clampState(s);
+  if (s.hp <= 0){
+    s.day += 1;
+    s.cash = Math.max(0, s.cash - 2000);
+    s.hp = FORCED_REST_HP;
+  }
+  return s;
+}
+/* アクションの条件判定 */
+function checkReq(state, action){
+  if (typeof action.reqTrust === "number" && state.trust < action.reqTrust) return false;
+  if (typeof action.reqCash === "number" && state.cash < action.reqCash) return false;
+  if (typeof action.reqHp === "number" && state.hp < action.reqHp) return false;
+  if (action.reqActionDone && state.doneActions.indexOf(action.reqActionDone) < 0) return false;
+  return true;
+}
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   音声（Web Audio 合成）
+   - AudioContext は click / touchend ハンドラ内でのみ生成・resume する
+   - pointerdown / keydown は既存 context の resume リトライ専用
+   ===================================================================== */
+var audioCtx = null;
+var bgmOn = true;
+var bgmTimer = null;
+var bgmStep = 0;
+var masterGain = null;
+
+/* ドヴォルザーク「新世界より」第2楽章 Largo『家路』冒頭モチーフ
+   （パブリックドメインの楽譜データに基づく。単音禁止：旋律＋低音＋内声2声の4声） */
+var NOTE = { "D3":146.83,"E3":164.81,"F#3":185.00,"G3":196.00,"A3":220.00,"B3":246.94,
+             "D4":293.66,"E4":329.63,"F#4":369.99,"G4":392.00,"A4":440.00,"B4":493.88,"C#5":554.37,"D5":587.33 };
+/* 16ステップ＝2小節相当のフレーズを穏やかにループ。各小節に和声（D / Bm / G / A 系） */
+var MELODY = ["F#4","A4","B4","A4","F#4","E4","D4","E4","F#4",null,"D4",null,"A4","B4","C#5","B4",
+              "A4","F#4","E4","F#4","D4",null,"E4",null,"D4",null,null,null,null,null,null,null];
+var CHORDS = [ /* 小節ごと：[低音, 内声1, 内声2] */
+  ["D3","F#3","A3"], ["D3","F#3","A3"], ["B3","D4","F#4"], ["B3","D4","F#4"],
+  ["G3","B3","D4"],   ["G3","B3","D4"],   ["A3","C#5","E4"], ["A3","E4","F#4"]
+];
+function ensureAudio(){
+  if (!audioCtx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.5;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state !== "running"){ audioCtx.resume(); }
+  return true;
+}
+function fmVoice(freq, t, dur, vol, type){
+  var car = audioCtx.createOscillator(); car.type = type || "triangle"; car.frequency.value = freq;
+  var mod = audioCtx.createOscillator(); mod.type = "sine"; mod.frequency.value = freq * 2;
+  var modGain = audioCtx.createGain();
+  modGain.gain.setValueAtTime(freq * 0.6, t);
+  modGain.gain.exponentialRampToValueAtTime(1, t + dur);
+  var g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  mod.connect(modGain); modGain.connect(car.frequency);
+  car.connect(g); g.connect(masterGain);
+  car.start(t); mod.start(t); car.stop(t + dur + 0.05); mod.stop(t + dur + 0.05);
+}
+function scheduleStep(){
+  if (!audioCtx || !bgmOn) return;
+  var stepDur = 0.52;
+  var t = audioCtx.currentTime + 0.05;
+  var idx = bgmStep % MELODY.length;
+  var bar = Math.floor(idx / 4) % CHORDS.length;
+  if (idx % 4 === 0){
+    var ch = CHORDS[bar];
+    fmVoice(NOTE[ch[0]], t, stepDur * 4, 0.055, "sine");
+    fmVoice(NOTE[ch[1]], t, stepDur * 4, 0.035, "sine");
+    fmVoice(NOTE[ch[2]], t, stepDur * 4, 0.035, "triangle");
+  }
+  var m = MELODY[idx];
+  if (m) fmVoice(NOTE[m], t, stepDur * 1.7, 0.075, "triangle");
+  bgmStep++;
+}
+function startBgm(){
+  if (!bgmOn || !audioCtx) return;
+  if (bgmTimer) return;
+  scheduleStep();
+  bgmTimer = setInterval(scheduleStep, 520);
+}
+function stopBgm(){
+  if (bgmTimer){ clearInterval(bgmTimer); bgmTimer = null; }
+}
+/* 効果音：タップ音（BGM OFF時は連動して停止） */
+function sfxTap(){
+  if (!bgmOn || !audioCtx || audioCtx.state !== "running") return;
+  var t = audioCtx.currentTime;
+  fmVoice(660, t, 0.09, 0.06, "sine");
+}
+/* 効果音：波の環境音ノイズ（移動時） */
+function sfxWave(){
+  if (!bgmOn || !audioCtx || audioCtx.state !== "running") return;
+  var dur = 1.4, sr = audioCtx.sampleRate;
+  var buf = audioCtx.createBuffer(1, sr * dur, sr);
+  var d = buf.getChannelData(0);
+  for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  var src = audioCtx.createBufferSource(); src.buffer = buf;
+  var f = audioCtx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 420;
+  var g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+  src.connect(f); f.connect(g); g.connect(masterGain);
+  src.start();
+}
+/* resume リトライ専用（生成はしない） */
+document.addEventListener("pointerdown", function(){
+  if (audioCtx && audioCtx.state !== "running" && bgmOn) audioCtx.resume();
+});
+document.addEventListener("keydown", function(){
+  if (audioCtx && audioCtx.state !== "running" && bgmOn) audioCtx.resume();
+});
+
+/* =====================================================================
+   Canvas 風景（プロシージャル・ピクセル風）
+   ===================================================================== */
+var cv = document.getElementById("scene");
+var cx = cv.getContext("2d");
+function px(x, y, w, h, c){ cx.fillStyle = c; cx.fillRect(x, y, w, h); }
+function sky(top, mid, low){
+  var g = cx.createLinearGradient(0, 0, 0, 360);
+  g.addColorStop(0, top); g.addColorStop(0.62, mid); g.addColorStop(1, low);
+  cx.fillStyle = g; cx.fillRect(0, 0, 640, 360);
+}
+function sun(x, y, c){ px(x-16, y-16, 32, 32, c); px(x-22, y-6, 44, 12, c); px(x-6, y-22, 12, 44, c); }
+function walker(x, y){
+  px(x, y, 10, 12, "#f2a93b"); px(x+1, y+12, 8, 14, "#2b3a4d"); px(x+1, y+26, 3, 10, "#13263f"); px(x+6, y+26, 3, 10, "#13263f");
+}
+function drawScene(type){
+  cx.clearRect(0, 0, 640, 360);
+  var i, j;
+  if (type === "seawall"){
+    sky("#0d2440", "#2c5a7d", "#d98a3d");
+    sun(540, 78, "#ffcf7a");
+    px(0, 190, 640, 70, "#1d4e68");                       /* 海 */
+    for (i = 0; i < 14; i++) px((i * 53) % 620, 200 + (i % 4) * 13, 30, 4, "#7fb6cf");
+    px(0, 258, 640, 26, "#8d99a4");                        /* 防潮堤 */
+    px(0, 252, 640, 6, "#c7d0d6");
+    px(0, 284, 640, 76, "#3d5069");                        /* 道路 */
+    for (i = 0; i < 6; i++){ px(60 + i * 46, 300 + i * 9, 34, 8, "#54687f"); px(60 + i * 46, 300 + i * 9, 6, 8, "#9db2c8"); } /* 高台への坂の階段 */
+    px(430, 120, 210, 170, "#24455f"); px(470, 96, 170, 60, "#2f5a43"); /* 高台 */
+    walker(120, 292);
+  } else if (type === "plateau_workshop"){
+    sky("#10304f", "#3d6d8f", "#e8a355");
+    sun(84, 66, "#ffcf7a");
+    px(0, 250, 640, 110, "#2f5a43");                      /* 高台の緑 */
+    for (i = 0; i < 10; i++) px(i * 68, 300 + (i % 3) * 14, 40, 5, "#3f7050");
+    px(300, 168, 190, 84, "#6e5136");                      /* 木工場 */
+    px(282, 138, 226, 34, "#8a3b2a"); px(282, 138, 226, 8, "#a8543c"); /* 三角屋根 */
+    px(330, 200, 34, 52, "#3a2c1e"); px(400, 196, 52, 22, "#c9a86a"); /* 扉と木材 */
+    px(40, 268, 200, 60, "#4d7a8a");                      /* 田んぼ */
+    for (i = 0; i < 5; i++) px(40, 274 + i * 12, 200, 3, "#9fd4e0");
+    px(520, 210, 90, 42, "#54687f"); px(540, 196, 50, 14, "#54687f");  /* 家 */
+    walker(258, 268);
+  } else if (type === "shelter"){
+    sky("#1a2c42", "#33506e", "#5d748c");
+    px(0, 250, 640, 110, "#4a4438");
+    px(70, 120, 500, 134, "#7a7264");                     /* 集会所 */
+    px(50, 96, 540, 28, "#5d564a");
+    px(110, 168, 60, 86, "#3a2c1e"); px(300, 168, 60, 86, "#3a2c1e"); px(470, 168, 60, 86, "#3a2c1e");
+    for (i = 0; i < 4; i++){ px(96 + i * 118, 268, 84, 12, "#c9a86a"); px(96 + i * 118, 280, 6, 26, "#8a6f45"); px(168 + i * 118, 280, 6, 26, "#8a6f45"); } /* 仕切りとベンチ */
+    px(596, 150, 10, 104, "#2b3a4d"); px(588, 138, 26, 12, "#f2a93b"); /* 発電機の明かり */
+    walker(210, 272);
+  } else if (type === "port"){
+    sky("#0d2440", "#38648a", "#f0a24e");
+    sun(320, 92, "#ffcf7a");
+    px(0, 216, 640, 144, "#17435e");                      /* 海 */
+    for (i = 0; i < 16; i++) px((i * 41) % 630, 232 + (i % 5) * 22, 26, 4, "#6fa8c4");
+    px(0, 196, 640, 22, "#6b7680");                       /* 岸壁 */
+    px(70, 148, 150, 48, "#33506e"); px(96, 128, 60, 22, "#f5f1e8"); px(206, 108, 8, 44, "#2b3a4d"); /* 漁船 */
+    px(380, 132, 210, 64, "#8a4a3a"); px(430, 106, 90, 28, "#f5f1e8"); px(560, 84, 8, 52, "#2b3a4d");  /* 支援船 */
+    for (j = 0; j < 4; j++) px(392 + j * 26, 218, 20, 16, "#c9a86a");  /* 荷物 */
+    walker(268, 158);
+  } else if (type === "mountain"){
+    sky("#0e2a44", "#33597a", "#c97f3d");
+    sun(560, 60, "#ffcf7a");
+    for (i = 0; i < 5; i++){ var bx = i * 140 - 30, bh = 130 + (i % 3) * 46;
+      cx.fillStyle = "#24455f"; cx.beginPath(); cx.moveTo(bx, 300); cx.lineTo(bx + 80, 300 - bh); cx.lineTo(bx + 160, 300); cx.closePath(); cx.fill();
+      px(bx + 70, 300 - bh - 4, 20, 8, "#dfe9f0"); }
+    px(0, 300, 640, 60, "#3a4a3a");
+    for (i = 0; i < 7; i++) px(30 + i * 88, 306 + (i % 2) * 16, 52, 6, "#54687f"); /* 山道 */
+    px(452, 236, 60, 34, "#6e5136"); px(444, 224, 76, 12, "#8a3b2a"); /* 山小屋＝中継地点 */
+    px(478, 196, 4, 28, "#9db2c8"); px(470, 192, 20, 5, "#f2a93b");   /* 無線アンテナ */
+    walker(150, 292);
+  } else { /* strait */
+    sky("#0d2440", "#2c5a7d", "#e8a355");
+    sun(320, 84, "#ffcf7a");
+    px(0, 200, 640, 160, "#17435e");
+    for (i = 0; i < 16; i++) px((i * 47) % 630, 216 + (i % 5) * 24, 28, 4, "#7fb6cf");
+    px(0, 150, 150, 60, "#24455f"); px(490, 140, 150, 70, "#2f5a43"); /* 四国側と本州側 */
+    px(230, 168, 180, 40, "#8a4a3a"); px(272, 144, 80, 26, "#f5f1e8"); /* 海峡を渡る船 */
+    px(0, 330, 640, 30, "#54687f");                        /* 本州の岸 */
+    walker(310, 296);
+  }
+}
+
+/* =====================================================================
+   進行エンジン
+   ===================================================================== */
+var state = initialState();
+var $ = function(id){ return document.getElementById(id); };
+
+function saveGame(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch(e) {}
+  refreshContinue();
+}
+function loadSave(){
+  try {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    var s = JSON.parse(raw);
+    if (!s || !STAGES[s.stageId]) return null;
+    return s;
+  } catch(e) { return null; }
+}
+function refreshContinue(){
+  $("continueBtn").disabled = !loadSave();
+}
+function fmtCash(n){ return n.toLocaleString("ja-JP") + "円"; }
+function renderStatus(){
+  $("stDay").textContent = state.day + "日目";
+  $("stHp").textContent = state.hp;
+  $("stCash").textContent = fmtCash(state.cash);
+  $("stBat").textContent = state.battery + "%";
+  $("stTrust").textContent = state.trust;
+}
+function currentSceneType(){
+  var st = STAGES[state.stageId];
+  if (st.sceneSwitch && state.storyIndex >= st.sceneSwitch.index) return st.sceneSwitch.sceneType;
+  return st.sceneType;
+}
+function renderStage(){
+  var st = STAGES[state.stageId];
+  renderStatus();
+  $("locName").textContent = st.name;
+  drawScene(currentSceneType());
+  renderStory();
+}
+function renderStory(){
+  var st = STAGES[state.stageId];
+  var finished = state.storyIndex >= st.storyText.length;
+  if (!finished){
+    $("storyText").textContent = st.storyText[state.storyIndex];
+    $("nextHint").style.display = "";
+    $("actionBtns").innerHTML = "";
+  } else {
+    $("storyText").textContent = st.doneText || "―― どうする？";
+    $("nextHint").style.display = "none";
+    renderActions();
+  }
+}
+function renderActions(){
+  var st = STAGES[state.stageId];
+  var wrap = $("actionBtns");
+  wrap.innerHTML = "";
+  st.actions.forEach(function(a){
+    if (a.once && state.doneActions.indexOf(a.id) >= 0) return; /* 実施済みのボランティアは消える（同乗アクションは残る） */
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn";
+    var ok = checkReq(state, a);
+    b.disabled = !ok;
+    var label = a.label;
+    if (a.effects){
+      var parts = [];
+      var e = a.effects;
+      if (e.hp) parts.push("体力" + (e.hp > 0 ? "+" : "") + e.hp);
+      if (e.meal) parts.push("食事で体力+" + e.meal);
+      if (e.day) parts.push("+" + e.day + "日");
+      if (e.battery) parts.push("バッテリー" + (e.battery > 0 ? "+" : "") + e.battery + "%");
+      if (e.trust) parts.push("信頼+" + e.trust);
+      if (e.cash) parts.push("現金" + (e.cash > 0 ? "+" : "") + e.cash + "円");
+      if (parts.length) label += "（" + parts.join("、") + "）";
+    }
+    b.innerHTML = "";
+    b.appendChild(document.createTextNode(label));
+    if (a.reqNote){
+      var s = document.createElement("span"); s.className = "req"; s.textContent = a.reqNote;
+      b.appendChild(s);
+    }
+    b.addEventListener("click", function(){ onAction(a); });
+    wrap.appendChild(b);
+  });
+}
+function onAction(a){
+  sfxTap();
+  if (!checkReq(state, a)) return;
+  var rawHp = state.hp + ((a.effects && a.effects.hp) || 0) + ((a.effects && a.effects.meal) || 0);
+  var forcedRest = !!(a.effects && rawHp <= 0);
+  state = applyEffects(state, a.effects);
+  if (a.route) state.route = a.route;
+  if (a.id) state.doneActions.push(a.id);
+  var st = STAGES[state.stageId];
+  if (forcedRest){
+    st.doneText = "体力が尽き、強制休養になった（+1日、現金-2,000円）。休んで、また歩き出す。";
+  } else if (a.doneText){
+    st.doneText = a.doneText;
+  }
+  if (a.stay){
+    state.storyIndex = STAGES[state.stageId].storyText.length; /* 物語を読み終えた位置のまま選択肢を更新 */
+    saveGame();
+    renderStage();
+    return;
+  }
+  if (a.nextStageId === "RESULT"){ showResult(); return; }
+  if (a.nextStageId){
+    state.stageId = a.nextStageId;
+    state.storyIndex = 0;
+    delete STAGES[state.stageId].doneText;
+    sfxWave();
+    saveGame();               /* ステージ到達時に自動保存 */
+    renderStage();
+  }
+}
+$("storyBox").addEventListener("click", function(){
+  var st = STAGES[state.stageId];
+  if (state.storyIndex < st.storyText.length){
+    state.storyIndex++;
+    sfxTap();
+    drawScene(currentSceneType());
+    renderStory();
+  }
+});
+
+/* ---------- ルートマップ ---------- */
+var MAP_ORDER = ["1-1", "1-2", "BRANCH", "1-8", "PART2"];
+function renderMap(){
+  var wrap = $("mapNodes"); wrap.innerHTML = "";
+  function node(id, title, small){
+    var d = document.createElement("div"); d.className = "mapNode";
+    if (state.stageId === id) d.className += " current";
+    else if (MAP_ORDER.indexOf(state.stageId) > MAP_ORDER.indexOf(id)) d.className += " done";
+    d.textContent = title;
+    if (small){ var s = document.createElement("small"); s.textContent = small; d.appendChild(s); }
+    return d;
+  }
+  function arrow(){ var a = document.createElement("div"); a.className = "mapArrow"; a.textContent = "▼"; return a; }
+  wrap.appendChild(node("1-1", "1-1 田野町・海辺の実家 〜 大野台地", "出発点。高台の幼馴染の家が最初の拠点"));
+  wrap.appendChild(arrow());
+  wrap.appendChild(node("1-2", "1-2 大野台地・避難所 〜 田野駅周辺", "ボランティアで信頼と情報を得る分岐点"));
+  wrap.appendChild(arrow());
+  var br = document.createElement("div"); br.className = "mapBranch";
+  br.appendChild(node("1-3", "1-3 奈半利港 〜 甲浦港", "東回り：支援船で海峡を渡る"));
+  br.appendChild(node("1-4", "1-4 安芸・伊尾木 〜 瀬戸内", "西・中央回り：トラック便乗／フェリー"));
+  wrap.appendChild(br);
+  wrap.appendChild(arrow());
+  wrap.appendChild(node("1-8", "1-8 本州上陸", "第1部クリア"));
+  wrap.appendChild(arrow());
+  wrap.appendChild(node("PART2", "第2部 瀬戸内・近畿縦断編", "続く（未収録）"));
+}
+$("mapBtn").addEventListener("click", function(){ sfxTap(); renderMap(); $("mapModal").style.display = "block"; });
+$("mapClose").addEventListener("click", function(){ sfxTap(); $("mapModal").style.display = "none"; });
+
+/* ---------- リザルト ---------- */
+function showResult(){
+  saveGame();
+  $("rDays").textContent = state.day + "日目";
+  $("rTrust").textContent = state.trust;
+  $("rRoute").textContent = state.route;
+  $("rHp").textContent = state.hp;
+  $("rCash").textContent = fmtCash(state.cash);
+  $("rBat").textContent = state.battery + "%";
+  $("gameScreen").style.display = "none";
+  $("resultScreen").style.display = "flex";
+}
+$("toTitleBtn").addEventListener("click", function(){
+  sfxTap();
+  $("resultScreen").style.display = "none";
+  $("titleScreen").style.display = "flex";
+  refreshContinue();
+});
+
+/* =====================================================================
+   タイトル画面と開始ゲート
+   - BGM ON：1回目のタップ（ボタンの上でも）は音声解錠＋BGM開始のみ。
+     ゲーム開始は2回目の「はじめる／つづける」タップ。
+   - BGM OFF：ボタンは1回目から通常動作。
+   - ♪トグルはゲートの対象外で、1回目のタップから機能する。
+   ===================================================================== */
+var gateUnlocked = false;
+function startGame(fromSave){
+  if (fromSave){
+    var s = loadSave();
+    state = s ? s : initialState();
+  } else {
+    state = initialState();
+  }
+  $("titleScreen").style.display = "none";
+  $("resultScreen").style.display = "none";
+  $("gameScreen").style.display = "flex";
+  saveGame();
+  renderStage();
+}
+$("bgmToggle").addEventListener("click", function(ev){
+  ev.stopPropagation();
+  bgmOn = !bgmOn;
+  $("bgmToggle").textContent = bgmOn ? "♪ BGM: ON" : "♪ BGM: OFF";
+  if (bgmOn){
+    if (ensureAudio()){ startBgm(); gateUnlocked = true; $("gateGuide").style.display = "none"; }
+  } else {
+    stopBgm();
+  }
+});
+/* タイトル画面全体のキャプチャ段階ゲート：BGM ON かつ未解錠の最初のタップを消費する */
+$("titleScreen").addEventListener("click", function(ev){
+  if (!bgmOn || gateUnlocked) return;
+  if (ev.target === $("bgmToggle")) return; /* トグルは対象外 */
+  ev.stopPropagation();
+  ev.preventDefault();
+  if (ensureAudio()){
+    startBgm();
+    gateUnlocked = true;
+    $("gateGuide").style.display = "block";
+  }
+}, true);
+$("startBtn").addEventListener("click", function(){ sfxTap(); startGame(false); });
+$("continueBtn").addEventListener("click", function(){ if (!$("continueBtn").disabled){ sfxTap(); startGame(true); } });
+
+refreshContinue();
+</script>
+</body>
+</html>
