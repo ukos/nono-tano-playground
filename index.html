@@ -437,7 +437,76 @@ function sun(x, y, c){ px(x-16, y-16, 32, 32, c); px(x-22, y-6, 44, 12, c); px(x
 function walker(x, y){
   px(x, y, 10, 12, "#f2a93b"); px(x+1, y+12, 8, 14, "#2b3a4d"); px(x+1, y+26, 3, 10, "#13263f"); px(x+6, y+26, 3, 10, "#13263f");
 }
+
+/* =====================================================================
+   実素材レイヤー（背景写真・人物シート）
+   - 背景: seawall→bg-coast / plateau_workshop・shelter→bg-plateau / port→bg-port
+   - mountain・strait は実素材がないためプロシージャル描画のまま
+   - 画像が読み込めない場合はプロシージャル描画へフォールバックする
+   ===================================================================== */
+var IMG_FILES = { coast: "bg-coast.jpg", plateau: "bg-plateau.jpg", port: "bg-port.jpg", hero: "hero-sheet.png", family: "family.png" };
+var IMG = {};
+var HERO_OK = false;
+Object.keys(IMG_FILES).forEach(function(k){
+  var im = new Image();
+  IMG[k] = { img: im, ok: false };
+  im.onload = function(){
+    IMG[k].ok = true;
+    if (k === "hero") HERO_OK = true;
+    try { drawScene(currentSceneType()); } catch(e) {}
+  };
+  im.src = IMG_FILES[k];
+});
+var BG_FOR_TYPE = { seawall: "coast", plateau_workshop: "plateau", shelter: "plateau", port: "port" };
+var GROUND = {
+  seawall: { x: 150, y: 330 }, plateau_workshop: { x: 190, y: 335 }, shelter: { x: 190, y: 335 },
+  port: { x: 300, y: 330 }, mountain: { x: 170, y: 332 }, strait: { x: 320, y: 340 }
+};
+var walkAnim = { t0: 0, token: 0 };
+function startWalkAnim(){
+  walkAnim.t0 = performance.now();
+  var token = ++walkAnim.token;
+  function tick(){
+    if (token !== walkAnim.token) return;
+    try { drawScene(currentSceneType()); } catch(e) { return; }
+    if (performance.now() - walkAnim.t0 < 1050) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+function drawCover(im){
+  var s = Math.max(640 / im.naturalWidth, 360 / im.naturalHeight);
+  var w = im.naturalWidth * s, hh = im.naturalHeight * s;
+  cx.drawImage(im, (640 - w) / 2, (360 - hh) / 2, w, hh);
+}
+function drawCharacters(type){
+  if (!IMG.hero || !IMG.hero.ok) return;
+  var g = GROUND[type] || { x: 320, y: 332 };
+  var H = 150, cellW = 164, cellH = 326, dw = cellW * H / cellH;
+  var elapsed = performance.now() - walkAnim.t0;
+  var cell = 0, cxOff = 0;
+  if (walkAnim.t0 && elapsed < 1000){
+    cxOff = -90 * (1 - elapsed / 1000);
+    cell = (Math.floor(elapsed / 140) % 2 === 0) ? 1 : 2;
+  }
+  if ((type === "plateau_workshop" || type === "shelter") && IMG.family && IMG.family.ok){
+    var fim = IMG.family.img, fh = H, fw = fim.naturalWidth * fh / fim.naturalHeight;
+    cx.drawImage(fim, 430 - fw / 2, g.y - fh, fw, fh);
+  }
+  cx.drawImage(IMG.hero.img, cell * cellW, 0, cellW, cellH, g.x + cxOff - dw / 2, g.y - H, dw, H);
+}
 function drawScene(type){
+  var key = BG_FOR_TYPE[type];
+  if (key && IMG[key] && IMG[key].ok){
+    cx.clearRect(0, 0, 640, 360);
+    drawCover(IMG[key].img);
+    drawCharacters(type);
+  } else {
+    drawProcedural(type);
+    drawCharacters(type);
+  }
+}
+
+function drawProcedural(type){
   cx.clearRect(0, 0, 640, 360);
   var i, j;
   if (type === "seawall"){
@@ -450,7 +519,7 @@ function drawScene(type){
     px(0, 284, 640, 76, "#3d5069");                        /* 道路 */
     for (i = 0; i < 6; i++){ px(60 + i * 46, 300 + i * 9, 34, 8, "#54687f"); px(60 + i * 46, 300 + i * 9, 6, 8, "#9db2c8"); } /* 高台への坂の階段 */
     px(430, 120, 210, 170, "#24455f"); px(470, 96, 170, 60, "#2f5a43"); /* 高台 */
-    walker(120, 292);
+    if (!HERO_OK) walker(120, 292);
   } else if (type === "plateau_workshop"){
     sky("#10304f", "#3d6d8f", "#e8a355");
     sun(84, 66, "#ffcf7a");
@@ -462,7 +531,7 @@ function drawScene(type){
     px(40, 268, 200, 60, "#4d7a8a");                      /* 田んぼ */
     for (i = 0; i < 5; i++) px(40, 274 + i * 12, 200, 3, "#9fd4e0");
     px(520, 210, 90, 42, "#54687f"); px(540, 196, 50, 14, "#54687f");  /* 家 */
-    walker(258, 268);
+    if (!HERO_OK) walker(258, 268);
   } else if (type === "shelter"){
     sky("#1a2c42", "#33506e", "#5d748c");
     px(0, 250, 640, 110, "#4a4438");
@@ -471,7 +540,7 @@ function drawScene(type){
     px(110, 168, 60, 86, "#3a2c1e"); px(300, 168, 60, 86, "#3a2c1e"); px(470, 168, 60, 86, "#3a2c1e");
     for (i = 0; i < 4; i++){ px(96 + i * 118, 268, 84, 12, "#c9a86a"); px(96 + i * 118, 280, 6, 26, "#8a6f45"); px(168 + i * 118, 280, 6, 26, "#8a6f45"); } /* 仕切りとベンチ */
     px(596, 150, 10, 104, "#2b3a4d"); px(588, 138, 26, 12, "#f2a93b"); /* 発電機の明かり */
-    walker(210, 272);
+    if (!HERO_OK) walker(210, 272);
   } else if (type === "port"){
     sky("#0d2440", "#38648a", "#f0a24e");
     sun(320, 92, "#ffcf7a");
@@ -481,7 +550,7 @@ function drawScene(type){
     px(70, 148, 150, 48, "#33506e"); px(96, 128, 60, 22, "#f5f1e8"); px(206, 108, 8, 44, "#2b3a4d"); /* 漁船 */
     px(380, 132, 210, 64, "#8a4a3a"); px(430, 106, 90, 28, "#f5f1e8"); px(560, 84, 8, 52, "#2b3a4d");  /* 支援船 */
     for (j = 0; j < 4; j++) px(392 + j * 26, 218, 20, 16, "#c9a86a");  /* 荷物 */
-    walker(268, 158);
+    if (!HERO_OK) walker(268, 158);
   } else if (type === "mountain"){
     sky("#0e2a44", "#33597a", "#c97f3d");
     sun(560, 60, "#ffcf7a");
@@ -492,7 +561,7 @@ function drawScene(type){
     for (i = 0; i < 7; i++) px(30 + i * 88, 306 + (i % 2) * 16, 52, 6, "#54687f"); /* 山道 */
     px(452, 236, 60, 34, "#6e5136"); px(444, 224, 76, 12, "#8a3b2a"); /* 山小屋＝中継地点 */
     px(478, 196, 4, 28, "#9db2c8"); px(470, 192, 20, 5, "#f2a93b");   /* 無線アンテナ */
-    walker(150, 292);
+    if (!HERO_OK) walker(150, 292);
   } else { /* strait */
     sky("#0d2440", "#2c5a7d", "#e8a355");
     sun(320, 84, "#ffcf7a");
@@ -501,7 +570,7 @@ function drawScene(type){
     px(0, 150, 150, 60, "#24455f"); px(490, 140, 150, 70, "#2f5a43"); /* 四国側と本州側 */
     px(230, 168, 180, 40, "#8a4a3a"); px(272, 144, 80, 26, "#f5f1e8"); /* 海峡を渡る船 */
     px(0, 330, 640, 30, "#54687f");                        /* 本州の岸 */
-    walker(310, 296);
+    if (!HERO_OK) walker(310, 296);
   }
 }
 
@@ -620,6 +689,7 @@ function onAction(a){
     sfxWave();
     saveGame();               /* ステージ到達時に自動保存 */
     renderStage();
+    startWalkAnim();
   }
 }
 $("storyBox").addEventListener("click", function(){
@@ -700,6 +770,7 @@ function startGame(fromSave){
   $("gameScreen").style.display = "flex";
   saveGame();
   renderStage();
+  startWalkAnim();
 }
 $("bgmToggle").addEventListener("click", function(ev){
   ev.stopPropagation();
