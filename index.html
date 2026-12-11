@@ -255,7 +255,7 @@ const STAGES = {
       "大野台地の集会所は避難所になっていた。仕切りも寝床も足りない。田野駅周辺の様子も、まだ誰にも分からない。",
       "幼馴染の木工場の端材が運び込まれる。「仕切りと簡易ベンチを作る。人手が要る」――主人公は袖をまくった。",
       "作業の合間、奥さんがバイオリンを弾き始めた。震える子どもたちが、少しずつ泣き止む。音楽が、避難所の張りつめた空気をほどいていく。",
-      "夜、発電機の明かりの下で情報が集まった。東は奈半利・室戸方面、西は安芸・高知方面。どちらのルートにも、本州へ抜ける糸口があるという。"
+      "日が傾く頃、仕切りの骨組みが何枚も並んだ。けれど避難所の夜は、まだ始まったばかり。主人公は、もうひと働きすることにした。"
     ],
     "choice": {
       "afterIndex": 2,
@@ -272,19 +272,27 @@ const STAGES = {
             "「わしが子どもの頃にも、大きな地震があった。昭和21年の南海地震や」――年配の避難者は、遠くを見る目で語った。",
             "「それでも人は、また浜に戻って暮らし始めた。あんたも、帰る場所があるんなら、必ず帰れる」"
           ] },
-        { "id": "c12_board", "spk": ["hero", "calm"], "label": "掲示板で、ルートの噂を確かめる",
+        { "id": "c12_keeper", "spk": ["hero", "calm"], "label": "避難所の世話役と話す",
           "reply": [
-            "集会所の掲示板には、手書きのメモが何枚も貼られていた。「奈半利の港に、支援船」「安芸の先で、トラックの便があるらしい」――どちらも、まだ噂の域を出ない。",
-            "メモの隅に、小さな字で書き添えがあった。「情報は、自分の目で確かめること」"
+            "世話役のミチさんは、名簿を抱えたまま言った。「うちの長男は室戸のほうの港で働いとる。弟は安芸におる。どっちも、まだ連絡がつかんのや」",
+            "「やけど、あんたみたいに歩いて来る人がおる。人が動けば、声も届くはずや」――ミチさんは名簿の端に、小さく何か書き足した。"
           ] }
       ]
     },
     "actions": [
       { "id": "a12_volunteer", "label": "避難所で仕切り作りと名簿整理を手伝う", "stay": true, "once": true, "doneScene": "workshop",
         "effects": { "hp": -15, "day": 1, "battery": 40, "trust": 2 },
-        "doneText": "仕切りとベンチが並び、名簿も整った。食事と寝床、発電機での充電、そして人々の信頼を得た。東と西、両ルートの情報が解放された。" },
-      { "id": "a12_east", "label": "東へ進み、奈半利港から海路を探る", "reqActionDone": "a12_volunteer", "reqNote": "先に避難所を手伝うと解放", "route": "東回り（奈半利・室戸 〜 甲浦）", "nextStageId": "1-3" },
-      { "id": "a12_west", "label": "西へ進み、安芸経由で山越え・瀬戸内ルートを探る", "reqActionDone": "a12_volunteer", "reqNote": "先に避難所を手伝うと解放", "route": "西・中央回り（安芸 〜 瀬戸内）", "nextStageId": "1-4" }
+        "flags": ["entrust_east", "entrust_west"],
+        "doneText": "仕切りとベンチが並び、名簿も整った。食事と寝床、発電機での充電、そして人々の信頼を得た。",
+        "doneBeatScene": "shelterIn",
+        "doneBeat": [
+          "夜。昼間、子どもたちを泣き止ませたバイオリンが、集会所にもう一度響いた。発電機の音が止み、避難所が静まり返る。",
+          "演奏が終わると、漁師の避難者がそっと近づいてきた。「あんた、東へ向かうんなら――甲浦の港で働く弟に、伝言を頼めんか。『兄は無事や。心配いらん』と」",
+          "入れ替わりに、元トラック運転手だという男性が声をかけてきた。「西の山あいの集落に、知り合いがおるんや。『助けは必ず来る』と、伝えてくれんか」",
+          "二つの伝言を、主人公はノートに書き留めた。帰り道の行き先が、人の顔を持ち始めた。"
+        ] },
+      { "id": "a12_east", "label": "東へ ― 甲浦の弟への伝言を預かって", "reqActionDone": "a12_volunteer", "reqNote": "先に避難所を手伝うと解放", "route": "東回り（奈半利・室戸 〜 甲浦）", "nextStageId": "1-3" },
+      { "id": "a12_west", "label": "西へ ― 集落への言付けを預かって", "reqActionDone": "a12_volunteer", "reqNote": "先に避難所を手伝うと解放", "route": "西・中央回り（安芸 〜 瀬戸内）", "nextStageId": "1-4" }
     ]
   },
   "1-3": {
@@ -300,10 +308,11 @@ const STAGES = {
       "点検路の脇では、道路作業の老人が落石をどけていた。「通れるのは、人ひとり分だけや」――すれ違いざま、飴を一つくれた。",
       "体を横にしてすり抜け、トンネルを抜けると、荒れる海が開けた。うねりは高いが、波の色は昨日より少し穏やかだった。",
       "夕方、徳島県境の甲浦港に着いた。ここから和歌山へ向かう支援船が出る――ただし、誰でも乗れるわけではない。",
-      "港の取りまとめは、お松さんと呼ばれる女将だった。「船に乗りたいんなら、まず荷揚げを手伝ってもらおうか」"
+      "港の取りまとめは、お松さんと呼ばれる女将だった。「船に乗りたいんなら、まず荷揚げを手伝ってもらおうか」",
+      { "text": "伝言の相手は、港の若い衆の中にいた。「甲浦で働く弟さんに、兄さんからの伝言です」――若者は荷を下ろし、何度も頷いた。「兄貴、無事やったか……ありがとう」", "if": "entrust_east" }
     ],
     "choice": {
-      "afterIndex": 6,
+      "afterIndex": 7,
       "promptSpk": ["hero", "calm"],
       "prompt": "荷揚げの前に、港の人たちと言葉を交わす。",
       "options": [
@@ -344,6 +353,7 @@ const STAGES = {
       "内陸へ折れ、山道を登る。尾根の開けた場所に出ると、吉野川の谷が一望できた。",
       "川は陽を受けて光り、谷あいに小さな集落が見えた。静かで、遠い。――あの静けさが、少しだけ気になった。",
       "谷あいの集落に着いた。通信は途絶えたままで、避難誘導の声も、物資の要請も、外へ届ける術がないという。",
+      { "text": "集落の人たちとの話が一段落したところで、主人公は避難所で預かった言付けを伝えた。「大野台地の避難所からです。『助けは必ず来る』と」――区長の目が、わずかに潤んだ。「……届いたか。あの人の声が、ここまで」", "if": "entrust_west" },
       "ここから先、山の向こうへ抜ける道は限られる。大豊から吉野川沿いを抜けるか、仁淀川沿いに越えて瀬戸内側へ出るか。もう一つ、北東へ山を越えて徳島・鳴門へ出る道がある。鳴門からは、瀬戸内を渡る船が出ているという。"
     ],
     "choice": {
@@ -712,9 +722,14 @@ function drawScene(sceneKey){
 }
 /* アクション完了直後の1ビートだけ見せる背景（実行時のみ保持・保存しない） */
 var beatScene = null;
+/* アクション完了後にタップ送りで見せる夜のビート等（実行時のみ保持・保存しない。
+   beatFlow = 表示中 {stageId, texts, scene, index}／pendingBeat = 完了ビート確認後に開始待ち */
+var beatFlow = null;
+var pendingBeat = null;
 function currentSceneKey(){
   var st = STAGES[state.stageId];
   if (state.restBg) return "restNight";
+  if (beatFlow && beatFlow.stageId === state.stageId && beatFlow.scene) return beatFlow.scene;
   if (beatScene) return beatScene;
   if (st.choiceScene && ((choiceFlow && choiceFlow.stageId === state.stageId) || choicePending(st))) return st.choiceScene;
   var key = st.scene || "coast";
@@ -850,8 +865,22 @@ function choicePending(st){
   return !!(st.choice && !(state.choiceDone || {})[state.stageId] &&
             state.storyIndex >= st.choice.afterIndex);
 }
+/* 条件付き物語文：{ "text": ..., "if": "フラグ名" } 形式の要素は、
+   そのフラグが立っている時だけ表示し、立っていなければ読み飛ばす */
+function storyTextAt(st, idx){
+  var e = st.storyText[idx];
+  if (e == null) return null;
+  if (typeof e === "string") return e;
+  if (e.if && (state.flags || []).indexOf(e.if) < 0) return null;
+  return e.text || null;
+}
+function skipHiddenStory(){
+  var st = STAGES[state.stageId];
+  while (state.storyIndex < st.storyText.length && storyTextAt(st, state.storyIndex) === null) state.storyIndex++;
+}
 function renderStory(){
   var st = STAGES[state.stageId];
+  skipHiddenStory();
   if (choiceFlow && choiceFlow.stageId === state.stageId){
     var rep = choiceFlow.opt.reply || [];
     if (choiceFlow.index < rep.length){
@@ -864,6 +893,18 @@ function renderStory(){
     finishChoice();
     return;
   }
+  if (beatFlow && beatFlow.stageId === state.stageId){
+    var bt = beatFlow.texts || [];
+    if (beatFlow.index < bt.length){
+      setBust(null);
+      $("storyText").textContent = bt[beatFlow.index];
+      $("nextHint").style.display = "";
+      $("actionBtns").innerHTML = "";
+      return;
+    }
+    finishBeat();
+    return;
+  }
   if (choicePending(st)){
     setBust(st.choice.promptSpk);
     $("storyText").textContent = st.choice.prompt || "―― どうする？";
@@ -874,7 +915,7 @@ function renderStory(){
   var finished = state.storyIndex >= st.storyText.length;
   if (!finished){
     setBust(null);
-    $("storyText").textContent = st.storyText[state.storyIndex];
+    $("storyText").textContent = storyTextAt(st, state.storyIndex);
     $("nextHint").style.display = "";
     $("actionBtns").innerHTML = "";
   } else {
@@ -906,6 +947,11 @@ function onChoice(opt){
   choiceFlow = { stageId: state.stageId, opt: opt, index: 0 };
   renderStatus();
   renderStory();
+}
+function finishBeat(){
+  beatFlow = null;
+  saveGame();
+  renderStage();
 }
 function finishChoice(){
   if (!state.choiceDone) state.choiceDone = {};
@@ -1008,6 +1054,7 @@ function onAction(a){
   state = applyEffects(state, a.effects);
   if (a.route) state.route = a.route;
   if (a.id) state.doneActions.push(a.id);
+  if (a.flags) a.flags.forEach(function(f){ if (state.flags.indexOf(f) < 0) state.flags.push(f); }); /* アクションで託される伝言などのフラグ */
   var st = STAGES[state.stageId];
   if (forcedRest){
     st.doneText = "体力が尽き、強制休養になった（+1日、現金-2,000円）。休んで、また歩き出す。";
@@ -1017,6 +1064,7 @@ function onAction(a){
   if (a.stay){
     state.storyIndex = STAGES[state.stageId].storyText.length; /* 物語を読み終えた位置のまま選択肢を更新 */
     if (a.doneScene && !forcedRest) beatScene = a.doneScene; /* 完了ビートの背景（例：1-2 ボランティア→木工場） */
+    if (a.doneBeat && !forcedRest) pendingBeat = { stageId: state.stageId, texts: a.doneBeat, scene: a.doneBeatScene || null }; /* 完了ビート確認後に始まる夜のビート */
     saveGame();
     renderStage();
     return;
@@ -1027,6 +1075,8 @@ function onAction(a){
     state.storyIndex = 0;
     state.restBg = false;
     beatScene = null;
+    beatFlow = null;
+    pendingBeat = null;
     delete STAGES[state.stageId].doneText;
     sfxWave();
     saveGame();               /* ステージ到達時に自動保存 */
@@ -1048,9 +1098,21 @@ $("storyBox").addEventListener("click", function(){
     return;
   }
   if (choicePending(st)) return; /* 選択待ちの間はタップで物語を進めない */
-  if (beatScene){ /* 完了ビートの背景を確認したら次の背景へ */
+  if (beatFlow && beatFlow.stageId === state.stageId){
+    beatFlow.index++;
+    sfxTap();
+    renderStory();
+    return;
+  }
+  if (beatScene){ /* 完了ビートの背景を確認したら次の背景へ（夜のビートが控えていれば開始） */
     beatScene = null;
     sfxTap();
+    if (pendingBeat && pendingBeat.stageId === state.stageId){
+      beatFlow = { stageId: pendingBeat.stageId, texts: pendingBeat.texts, scene: pendingBeat.scene, index: 0 };
+      pendingBeat = null;
+      renderStage();
+      return;
+    }
     drawScene(currentSceneKey());
     return;
   }
@@ -1077,7 +1139,7 @@ function renderMap(){
   function arrow(){ var a = document.createElement("div"); a.className = "mapArrow"; a.textContent = "▼"; return a; }
   wrap.appendChild(node("1-1", "1-1 田野町・海辺の実家 〜 大野台地", "出発点。高台の幼馴染の家が最初の拠点"));
   wrap.appendChild(arrow());
-  wrap.appendChild(node("1-2", "1-2 大野台地・避難所 〜 田野駅周辺", "ボランティアで信頼と情報を得る分岐点"));
+  wrap.appendChild(node("1-2", "1-2 大野台地・避難所 〜 田野駅周辺", "ボランティアで信頼と伝言を預かる分岐点"));
   wrap.appendChild(arrow());
   var br = document.createElement("div"); br.className = "mapBranch";
   br.appendChild(node("1-3", "1-3 奈半利港 〜 甲浦港", "東回り：支援船で海峡を渡る"));
@@ -1135,6 +1197,8 @@ function startGame(fromSave){
   $("gameScreen").style.display = "flex";
   choiceFlow = null;
   beatScene = null;
+  beatFlow = null;
+  pendingBeat = null;
   saveGame();
   renderStage();
   startWalkAnim();
