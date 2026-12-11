@@ -36,6 +36,12 @@
   .btn.primary{background:#6b4a12; border-color:var(--amber); color:var(--amber2);}
   .btn:disabled{opacity:.38; cursor:default;}
   .btn .req{display:block; font-size:11px; font-weight:400; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  /* アクションボタン：ラベルは通常のブロック要素（.lab）に入れて折り返す。
+     button要素自体への nowrap＋ellipsis は iOS Safari が本文テキストに適用せず、
+     文字が枠外へ描画されてしまうため、ラベル側で折り返しを保証する */
+  .btn.act{height:auto; min-height:52px; padding-top:8px; padding-bottom:8px;
+    display:flex; flex-direction:column; justify-content:center;}
+  .btn .lab{display:block; white-space:normal; overflow-wrap:break-word; line-height:1.4;}
   .btnwrap{display:flex; flex-direction:column; gap:10px; width:100%;}
 
   /* ---------- タイトル画面 ---------- */
@@ -947,10 +953,11 @@ function renderActions(){
   wrap.innerHTML = "";
   st.actions.forEach(function(a){
     var b = document.createElement("button");
-    b.type = "button"; b.className = "btn";
+    b.type = "button"; b.className = "btn act";
     var ok = checkReq(state, a);
     b.disabled = !ok;
-    b.appendChild(document.createTextNode(a.label));
+    var lab = document.createElement("span"); lab.className = "lab"; lab.textContent = a.label;
+    b.appendChild(lab);
     var note = "";
     if (!ok){
       note = unmetReqText(state, a); /* 未達条件を注記して無効表示 */
