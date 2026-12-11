@@ -1089,7 +1089,7 @@ $("itemsPanel").addEventListener("click", function(ev){
   ev.stopPropagation();
   dismissItems();
 });
-$("storyBox").addEventListener("click", function(){
+function advanceTap(){
   if (!$("itemsPanel").classList.contains("hidden")){ dismissItems(); return; }
   var st = STAGES[state.stageId];
   if (choiceFlow && choiceFlow.stageId === state.stageId){
@@ -1123,6 +1123,14 @@ $("storyBox").addEventListener("click", function(){
     drawScene(currentSceneKey());
     renderStory();
   }
+}
+$("storyBox").addEventListener("click", advanceTap);
+/* 画像（場面）と機能ボタン以外の場所なら、画面のどこをタップしても文章を進める */
+$("gameScreen").addEventListener("click", function(ev){
+  var t = ev.target;
+  if (t.closest("#sceneWrap") || t.closest("#storyBox") || t.closest("#mapModal")) return;
+  if (t.closest("button")) return;
+  advanceTap();
 });
 
 /* ---------- ルートマップ ---------- */
