@@ -133,6 +133,12 @@
   .mapBranch .mapNode{flex:1;}
   #mapClose{margin-top:18px;}
   #endingImg{display:block;width:100%;max-width:360px;max-height:46vh;object-fit:contain;margin:0 auto 10px;border-radius:8px;}
+  /* ---------- 途中エンド画面 ---------- */
+  #endingScreen{flex:1; display:none; flex-direction:column; padding:24px 20px 28px; background:linear-gradient(180deg,#0a1626,#1d3a52); overflow-y:auto;}
+  #endingScreen h2{font-size:24px; letter-spacing:.1em; color:var(--amber2); margin-bottom:6px;}
+  #eBg{display:block;width:100%;max-width:480px;max-height:40vh;object-fit:cover;margin:0 auto 14px;border-radius:8px;}
+  #eText{font-size:14px; line-height:1.9; color:var(--white); margin-bottom:22px;}
+  #eText p{margin:0 0 4px;}
   #titleLogoImg{display:block;width:100%;max-width:360px;max-height:52vh;object-fit:contain;margin:0 auto;border-radius:8px;pointer-events:none;}
   .hidden{display:none !important;}
 </style>
@@ -189,6 +195,22 @@
     </div>
   </section>
 
+  <!-- ===== 途中エンド画面（第7〜9部：重傷／残留。死亡エンドはなし） ===== -->
+  <section id="endingScreen">
+    <img id="eBg" src="" alt="">
+    <h2 id="eTitle">—</h2>
+    <div id="eText"></div>
+    <table class="rtable">
+      <tr><td class="k">経過日数</td><td class="v" id="eDays">—</td></tr>
+      <tr><td class="k">最終信頼 TRUST</td><td class="v" id="eTrust">—</td></tr>
+      <tr><td class="k">累計ボランティア回数</td><td class="v" id="eVol">—</td></tr>
+      <tr><td class="k">到達地点</td><td class="v" id="ePlace">—</td></tr>
+    </table>
+    <div class="btnwrap">
+      <button id="eToTitleBtn" class="btn primary" type="button">タイトルへ戻る</button>
+    </div>
+  </section>
+
   <!-- ===== ルートマップ（モーダル） ===== -->
   <div id="mapModal">
     <h3>全体ルートマップ ― 第1部〜第11部</h3>
@@ -202,7 +224,7 @@
 <script>
 "use strict";
 /* =====================================================================
-   TANO ― v0.2／第1部〜第11部（単一HTML・依存ゼロ）
+   TANO ― v0.2／第1部〜第11部＋途中エンド4種（第7〜9部）（単一HTML・依存ゼロ）
    進行エンジンと台本データ（STAGES）を分離したデータ駆動構造。
    ===================================================================== */
 
@@ -210,7 +232,10 @@
    stage  = { id, name, part, bgAsset, sceneType, scene, ground, family,
               storyText[], actions[] }
    action = { label, cost:{stamina,cash,battery,trust,days},
-              req:{trust,cash,stamina}, resultText[], nextStageId, volunteer }
+              req:{trust,cash,stamina}, resultText[], nextStageId, volunteer,
+              injuryIf:{maxEntryHp, resultText[], ending}, ending:{id,title,text[]} }
+   途中エンド（第7〜9部のみ・死亡なし）：ending を持つ行動は終端（残留）。
+   injuryIf を持つ行動は入口体力 maxEntryHp 以下で事故結果＋重傷エンドへ分岐。
    背景は bgAsset（専用画像）→ scene（既存シーン写真）→ sceneType（汎用画像）
    → プロシージャルの順にフォールバックする。 */
 const STAGES = {
@@ -1021,7 +1046,26 @@ const STAGES = {
           "枝や丸太を動かす重労働で体力を削られ、峠を越え切るまでに一日を要した。",
           "吹き下ろしの風が弱まる東側へ抜け、主人公は美濃路の炊き出し拠点へとたどり着いた。"
         ],
-        "nextStageId": "7-4" },
+        "nextStageId": "7-4",
+        "injuryIf": {
+          "maxEntryHp": 5,
+          "resultText": [
+            "強風が一瞬やんだ隙に、切りかけの丸太へ手をかけた。その時、伊吹おろしが斜面を駆け上がってきた。",
+            "傾いだ丸太に脚を取られ、主人公は斜面を数メートル滑り落ちた。右脚に、鈍い痛みが走った。",
+            "河合たちが駆け寄り、声を掛け合いながら主人公を担架に乗せた。峠越えは、ここで終わった。"
+          ],
+          "ending": {
+            "id": "injury_sekigahara",
+            "title": "峠のこちら側",
+            "text": [
+              "担架に揺られて峠を下り、岐阜の病院に運ばれた。右脚の骨折だった。",
+              "病室の窓からは、越えられなかった峠の山並みが見えた。",
+              "ザックは枕元に置かれ、地図の写しと伝言ノートは無事だった。",
+              "河合が峠の人々に託した知らせは、東へ東へと伝わり、主人公が生きていることは先へ届いていく。",
+              "松戸への帰路は、閉ざされたわけではない。ただ、この旅はここで終わった。"
+            ]
+          }
+        } },
       { "label": "道に迷った外国人旅行者を案内しながら峠を越える",
         "cost": { "battery": -10, "trust": 2, "stamina": -15 },
         "volunteer": true,
@@ -1241,7 +1285,24 @@ const STAGES = {
           "連絡船の揺れに身を任せながら湖上を横切り、わずかな体力消費だけで渡り切った。",
           "船着き場から浜松市街へと歩を進め、主人公は浜松へと到着した。"
         ],
-        "nextStageId": "9-1" }
+        "nextStageId": "9-1" },
+      { "label": "この港に残り、漁師たちと復旧を続ける",
+        "resultText": [
+          "鈴木が、ふと真顔で言った。「あんたみたいな人間が、ここに残ってくれたら助かるんだがな」",
+          "湖の向こうでは連絡船が行き交い、崩れた今切口の復旧は、まだ始まったばかりだった。",
+          "主人公は湖面を見つめ、やがて静かにうなずいた。帰る日は、先へ延ばすことにした。"
+        ],
+        "ending": {
+          "id": "stay_hamanako",
+          "title": "浜名湖に残る",
+          "text": [
+            "主人公は浜名湖の港に残り、漁師たちと復旧の仕事を続けることになった。",
+            "朝は船の積み荷を担ぎ、昼は崩れた岸壁の片付けに汗を流す日々が始まった。",
+            "無事でいることは、連絡船の人々の口を伝って、東へ東へと知らせていく。",
+            "松戸の家族へも、いつか必ず帰るという言葉を託した。",
+            "帰路は遠のいたが、消えたわけではない。この旅は、この港で終わった。"
+          ]
+        } }
     ]
   },
   "9-1": {
@@ -1303,7 +1364,26 @@ const STAGES = {
           "一日がかりの誘導で体力を削られたが、船着き場の人々から深い信頼を得た。",
           "最後の便で川を渡り切って対岸へ着き、主人公は大井川へと向かった。"
         ],
-        "nextStageId": "9-3" },
+        "nextStageId": "9-3",
+        "injuryIf": {
+          "maxEntryHp": 5,
+          "resultText": [
+            "最後の便に乗り込もうとボートへ手をかけた時、激流のうねりが船体を大きく横へ振った。",
+            "バランスを崩した主人公は川へ投げ出され、ロープにしがみつくのがやっとだった。",
+            "下流で松本たちに引き上げられた時、右脚が岩に打たれて動かなかった。"
+          ],
+          "ending": {
+            "id": "injury_tenryu",
+            "title": "渡れなかった川",
+            "text": [
+              "浜松の病院に運ばれ、右脚の骨折と診断された。命に別状はなかった。",
+              "病室の窓から、天竜川の流れが見えた。あの激流を、渡り切ることはできなかった。",
+              "松本が届けてくれたザックには、地図の写しも伝言ノートも無事に入っていた。",
+              "無事の知らせは、川沿いの人々の手を伝って、東へ送られていく。",
+              "帰る場所は遠のいたが、消えたわけではない。この旅は、ここで終わった。"
+            ]
+          }
+        } },
       { "label": "上流の無傷な鉄道橋（徒歩開放）まで歩いて渡る",
         "cost": { "stamina": -25, "days": 1 },
         "resultText": [
@@ -1417,7 +1497,24 @@ const STAGES = {
           "食事と防寒で体力が大きく回復し、関東への最後の関門を前に気持ちを引き締める。",
           "沼津・三島方面へと歩みを進め、主人公は沼津・三島へと到着した。"
         ],
-        "nextStageId": "10-1" }
+        "nextStageId": "10-1" },
+      { "label": "このキャンプに残り、運営と通信を支え続ける",
+        "resultText": [
+          "荻野が発電機の手を止めて言った。「このキャンプ、通信と段取りのできる人間がどうしても要るんだ」",
+          "夕焼けの富士山の下には、数百のテントと、人々の暮らしがあった。",
+          "主人公は機器の並ぶ机を見つめ、残ることを決めた。東への道は、ここで一旦閉じる。"
+        ],
+        "ending": {
+          "id": "stay_fujikawa",
+          "title": "富士の麓の灯り",
+          "text": [
+            "主人公は富士川の大規模キャンプに残り、通信班の机につくことになった。",
+            "各地からの問い合わせに応え、回線を見守り、充電を待つ人々の列をさばく日々が続く。",
+            "無事の知らせは、復旧していく回線を伝って、東へ届いていく。",
+            "夕方になると、テントの灯りの向こうに、富士山が赤く染まった。",
+            "松戸はまだ東にある。帰る季節は、もう少し先になった。この旅は、ここで終わった。"
+          ]
+        } }
     ]
   },
   "10-1": {
@@ -1485,7 +1582,7 @@ const STAGES = {
         "resultText": [
           "湖畔の道で顔を合わせた避難者たちと声を掛け合い、足を休めながら先へ進んだ。",
           "何日もかけて水辺を回り込み、互いの無事を確かめ合う時間が心を支えてくれた。",
-          "長い山越えの行程を終え、主人公は小田原方面へと着いた。"
+          "長い山越えの行程を終え、主人公は小田原の補給拠点にたどり着いた。"
         ],
         "nextStageId": "10-3" }
     ]
@@ -1499,8 +1596,8 @@ const STAGES = {
     "ground": { "x": 315, "y": 271 },
     "family": false,
     "storyText": [
-      "夜明け前の相模湾には小型漁船が集まり、エンジンの低い唸りが水面に響いていた。",
-      "東の水平線がわずかに白み始め、遠くに三浦半島の影が浮かび上がる。",
+      "夜明け前の駿河湾には小型漁船が集まり、エンジンの低い唸りが水面に響いていた。",
+      "東の水平線がわずかに白み始め、湾の向こうに富士の稜線がうっすらと浮かび上がる。",
       "岸壁でロープを束ねていた漁船団のまとめ役・浜田が、主人公を見つめた。",
       "「海は山の道と違って引き返せない。この船団に乗るなら腹を据えてくれ」と浜田が言った。",
       "暗い海面と船出の気配を前に、主人公は海を渡る手段を選んだ。"
@@ -1585,6 +1682,13 @@ const STAGES = {
       "冷たい水の補給に並ぶ人々と、足を止めずに進む列のざわめきが交錯する。",
       "ノートに記した幼馴染の「土木屋の勘」と地図の写しを思い出し、進路を確かめる。"
     ],
+    "routeEcho": {
+      "afterIndex": 1,
+      "lines": {
+        "10-2A": "箱根の石畳で酷使した脚はまだ重かったが、海岸の平らな道は素直にありがたかった。",
+        "10-2B": "船を降りて半日経っても、まだ足元に波の揺れが残っている気がした。カバンには潮の匂いが染みついていた。"
+      }
+    },
     "actions": [
       { "label": "沿道の給水所でボランティアの手伝いをし、横浜方面の通行路情報を得る",
         "cost": { "stamina": -5, "days": 1, "trust": 2 },
@@ -1652,7 +1756,7 @@ const STAGES = {
       "橋の上は車両が止まり、歩行者の列だけがゆっくりと川幅を渡っていく。",
       "「渡る前に一口どうぞ、この先は日陰が少ないよ」と給水所の自治会役員が湯呑みを差し出す。",
       "川面から吹く風が冷たく、対岸の東京側の街並みが遠く霞んで見える。",
-      "疲労を抱えたまま川を渡り切るか、ここで力を整えるか息を整える。"
+      "疲労を抱えたまま川を渡り切るか、ここで息を整えるか。"
     ],
     "actions": [
       { "label": "橋のたもとの給水ボランティアに参加し、都内突入に備える",
@@ -1810,6 +1914,19 @@ function unmetReqText(state, action){
   if (typeof req.stamina === "number" && state.hp < req.stamina)
     parts.push("体力" + req.stamina + "以上（現在" + state.hp + "）");
   return parts.length ? "条件：" + parts.join("・") : "";
+}
+/* 途中エンド判定（純粋ロジック）：ステージ入口の状態（コスト適用前）で判定する。
+   - ending を持つ行動（残留エンド）は無条件にエンド。
+   - injuryIf を持つ行動は、入口体力が maxEntryHp 以下なら事故結果へ分岐する。
+   戻り値：null（通常進行）／ { ending, accidentText }
+   （accidentText は事故時の結果文。残留エンドでは null で通常の resultText を使う） */
+function resolveActionOutcome(state, action){
+  if (!action) return null;
+  if (action.ending) return { ending: action.ending, accidentText: null };
+  var inj = action.injuryIf;
+  if (inj && typeof inj.maxEntryHp === "number" && state.hp <= inj.maxEntryHp)
+    return { ending: inj.ending, accidentText: (inj.resultText || []).slice() };
+  return null;
 }
 </script>
 <script>
@@ -2209,6 +2326,27 @@ function renderStage(){
    結果表示中の状態は実行時のみ保持し、保存しない（途中セーブはステージ頭から）。 */
 var resultFlow = null; /* {stageId, lines, index, nextStageId} */
 
+/* 物語の実効行リスト：routeEcho を持つステージでは、通過記録（routeRecord）に
+   応じた差し込み文を afterIndex の位置へ差し込んだ配列を返す。差し込み先は
+   routeRecord から決定的に決まるため、セーブ／再開でも同じ並びに再現される。 */
+function storyLines(st){
+  var lines = st.storyText;
+  var echo = st.routeEcho;
+  if (echo && echo.lines){
+    var rec = state.routeRecord || [];
+    var pick = null;
+    for (var key in echo.lines){
+      if (rec.indexOf(key) >= 0){ pick = echo.lines[key]; break; }
+    }
+    if (pick){
+      var at = (typeof echo.afterIndex === "number") ? echo.afterIndex : lines.length;
+      if (at < 0) at = 0;
+      if (at > lines.length) at = lines.length;
+      lines = lines.slice(0, at).concat([pick], lines.slice(at));
+    }
+  }
+  return lines;
+}
 function renderStory(){
   if (resultFlow && resultFlow.stageId === state.stageId){
     $("storyText").textContent = resultFlow.lines[resultFlow.index];
@@ -2217,8 +2355,9 @@ function renderStory(){
     return;
   }
   var st = STAGES[state.stageId];
-  if (state.storyIndex < st.storyText.length){
-    $("storyText").textContent = st.storyText[state.storyIndex];
+  var lines = storyLines(st);
+  if (state.storyIndex < lines.length){
+    $("storyText").textContent = lines[state.storyIndex];
     $("nextHint").style.display = "";
     $("actionBtns").innerHTML = "";
   } else {
@@ -2229,9 +2368,12 @@ function renderStory(){
 }
 function finishResult(){
   var next = resultFlow.nextStageId;
+  var ending = resultFlow.ending || null;
+  var endStageId = resultFlow.stageId;
   var doneStage = STAGES[resultFlow.stageId];
   var donePart = doneStage ? (doneStage.part || 1) : 1;
   resultFlow = null;
+  if (ending){ showEnding(ending, endStageId); return; }
   if (next && STAGES[next]){
     state.stageId = next;
     state.storyIndex = 0;
@@ -2313,13 +2455,24 @@ function onAction(a){
   sfxTap();
   dismissItems();
   if (!checkReq(state, a)) return;
+  var outcome = resolveActionOutcome(state, a); /* 入口の状態で途中エンドを判定 */
+  if (outcome && outcome.accidentText){
+    /* 事故（重傷エンド）：コストは適用せず、入口の状態のまま事故結果へ */
+    resultFlow = { stageId: state.stageId, lines: outcome.accidentText, index: 0,
+                   nextStageId: null, ending: outcome.ending };
+    renderStatus();
+    drawScene();
+    renderStory();
+    return;
+  }
   var res = applyCost(state, a.cost);
   state = res.state;
   if (a.volunteer) state.volunteerCount = (state.volunteerCount || 0) + 1;
   var lines = (a.resultText || []).slice();
   if (res.forcedRest)
     lines.unshift("体力が尽き、近くの避難所で強制休養になった（+1日、現金-2,000円）。休んで、また歩き出す。");
-  resultFlow = { stageId: state.stageId, lines: lines, index: 0, nextStageId: a.nextStageId || null };
+  resultFlow = { stageId: state.stageId, lines: lines, index: 0,
+                 nextStageId: a.nextStageId || null, ending: outcome ? outcome.ending : null };
   renderStatus();
   maybeShowItems(); /* 1-2 のアクション完了時に支給品パネルを1回だけ表示 */
   drawScene();
@@ -2340,7 +2493,7 @@ function advanceTap(){
     return;
   }
   var st = STAGES[state.stageId];
-  if (state.storyIndex < st.storyText.length){
+  if (state.storyIndex < storyLines(st).length){
     state.storyIndex++;
     sfxTap();
     drawScene();
@@ -2508,6 +2661,38 @@ $("toTitleBtn").addEventListener("click", function(){
   refreshContinue();
 });
 
+/* ---------- 途中エンド画面（第7〜9部：重傷／残留。死亡エンドはなし） ----------
+   ステージの背景（人物スプライトなし）＋エンドタイトル＋本文＋最終記録。
+   到達でセーブは消去され、次の開始は最初からになる。部のクリア画面とは別系統。 */
+function showEnding(ending, stageId){
+  var st = STAGES[stageId];
+  $("eBg").src = st && st.bgAsset ? st.bgAsset : "";
+  $("eBg").alt = st ? st.name : "";
+  $("eTitle").textContent = ending.title;
+  var box = $("eText");
+  box.innerHTML = "";
+  (ending.text || []).forEach(function(line){
+    var p = document.createElement("p");
+    p.textContent = line;
+    box.appendChild(p);
+  });
+  $("eDays").textContent = state.day + "日目";
+  $("eTrust").textContent = state.trust;
+  $("eVol").textContent = (state.volunteerCount || 0) + "回";
+  $("ePlace").textContent = st ? (st.id + " " + st.name) : stageId;
+  try { localStorage.removeItem(SAVE_KEY); } catch(e) {}
+  $("gameScreen").style.display = "none";
+  $("resultScreen").style.display = "none";
+  $("endingScreen").style.display = "flex";
+  refreshContinue();
+}
+$("eToTitleBtn").addEventListener("click", function(){
+  sfxTap();
+  $("endingScreen").style.display = "none";
+  $("titleScreen").style.display = "flex";
+  refreshContinue();
+});
+
 /* =====================================================================
    タイトル画面と開始ゲート
    - BGM ON：1回目のタップ（ボタンの上でも）は音声解錠＋BGM開始のみ。
@@ -2525,6 +2710,7 @@ function startGame(fromSave){
   }
   $("titleScreen").style.display = "none";
   $("resultScreen").style.display = "none";
+  $("endingScreen").style.display = "none";
   $("gameScreen").style.display = "flex";
   resultFlow = null;
   saveGame();
