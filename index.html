@@ -109,6 +109,8 @@
   #resultScreen{flex:1; display:none; flex-direction:column; padding:24px 20px 28px; background:linear-gradient(180deg,#0a1626,#1d3a52);}
   #resultScreen h2{font-size:24px; letter-spacing:.1em; color:var(--amber2); margin-bottom:6px;}
   #resultScreen .rsub{font-size:13px; color:var(--muted); margin-bottom:22px; line-height:1.7;}
+  #resultScreen .rsub p{margin:0 0 10px;}
+  #resultScreen .rsub p:last-child{margin-bottom:0;}
   .rtable{width:100%; border-collapse:collapse; margin-bottom:26px; font-size:15px;}
   .rtable td{padding:11px 10px; border-bottom:1px solid var(--slate2);}
   .rtable td.k{color:var(--muted); width:42%;}
@@ -213,8 +215,8 @@
 
   <!-- ===== ルートマップ（モーダル） ===== -->
   <div id="mapModal">
-    <h3>全体ルートマップ ― 第1部〜第11部</h3>
-    <p class="msub">田野町（高知県安芸郡）から大野台地を発ち、四国を縦断して海峡を越え、本州へ。現在地はアンバー色で表示されます。第12部以降は未収録です。</p>
+    <h3>全体ルートマップ ― 第1部〜第12部</h3>
+    <p class="msub">田野町（高知県安芸郡）から大野台地を発ち、四国を縦断して海峡を越え、本州へ。江戸川を越えた先が、終着点のマッドシティ（松戸）です。現在地はアンバー色で表示されます。</p>
     <div id="mapNodes"></div>
     <button id="mapClose" class="btn primary" type="button">閉じる</button>
   </div>
@@ -224,7 +226,7 @@
 <script>
 "use strict";
 /* =====================================================================
-   TANO ― v0.2／第1部〜第11部＋途中エンド4種（第7〜9部）（単一HTML・依存ゼロ）
+   TANO ― v0.2／第1部〜第12部（全48ステージ）＋途中エンド4種（第7〜9部）（単一HTML・依存ゼロ）
    進行エンジンと台本データ（STAGES）を分離したデータ駆動構造。
    ===================================================================== */
 
@@ -1845,6 +1847,129 @@ const STAGES = {
         ],
         "nextStageId": "12-1" }
     ]
+  },
+  "12-1": {
+    "id": "12-1",
+    "name": "小岩・東京東端の商店街と最後の補給",
+    "part": 12,
+    "bgAsset": "bg_12_1.jpg",
+    "sceneType": "ruined_city",
+    "ground": { "x": 320, "y": 350 },
+    "family": false,
+    "storyText": [
+      "小岩の商店街は、発電機のうなりと人の声で、朝から生きていた。",
+      "焼きたてのパンの匂いが通りに流れ、湯気の向こうで店主が声を張っている。",
+      "「兄ちゃん、顔色悪いぞ。遠くから来たのかい」——パン屋の内山が、焼きたてを一つ、袋に入れた。",
+      "江戸川はこの先だ。対岸は千葉県。あと川一つで、帰る街に届く。"
+    ],
+    "actions": [
+      { "label": "最後の所持金で温かいパンと水を購入し体力を全快させる",
+        "req": { "cash": 1500 },
+        "cost": { "cash": -1500, "stamina": 30 },
+        "resultText": [
+          "温かいパンと水を受け取り、店先のベンチで一息ついた。焼きたての柔らかさに、力が戻ってくるのを感じる。",
+          "内山が「川向こうも、だいぶ灯りが戻ってきたよ」と、江戸川の方を顎で示した。",
+          "礼を言って商店街を抜け、土手への道を進んだ。"
+        ],
+        "nextStageId": "12-2" },
+      { "label": "商店街の片付けを手伝い、江戸川土手への抜け道を教えてもらう",
+        "cost": { "stamina": -10, "days": 1, "trust": 2 },
+        "volunteer": true,
+        "resultText": [
+          "崩れた日よけと散らかった荷を、店の人たちと日暮れまで片付けた。その晩は、商店街の軒下に寝床をもらった。",
+          "翌朝、内山が土手への抜け道を教えてくれた。「あの細道を行きな。川原に一番近い」",
+          "パンを一つ持たされ、商店街の人たちに見送られて土手へ向かった。"
+        ],
+        "nextStageId": "12-2" }
+    ]
+  },
+  "12-2": {
+    "id": "12-2",
+    "name": "江戸川・千葉県境の市川橋と河川敷",
+    "part": 12,
+    "bgAsset": "bg_12_2.jpg",
+    "sceneType": "river_bridge",
+    "ground": { "x": 350, "y": 352 },
+    "family": false,
+    "storyText": [
+      "土手を越えると、江戸川が夕日の色に広がっていた。対岸の街並みが、千葉県側の灯りを点し始めている。",
+      "河川敷には、竿を出す人、腰を下ろして休む避難者の姿があった。",
+      "そのとき、足元から長い揺れが来た。余震だ。橋の鉄骨が、かすかに鳴った。",
+      "スマホの画面に、東京湾への津波警報が流れた。河川敷の人々が、ざわつきながら土手の上へ動き始める。",
+      "市川橋は高い。橋の向こうは市川、そして松戸。渡り切れば、帰る街だ。"
+    ],
+    "actions": [
+      { "label": "江戸川河川敷で深呼吸し、最後の気力を振り絞って市川橋を渡る",
+        "cost": { "stamina": -5 },
+        "resultText": [
+          "警報のサイレンを聞きながら、橋の歩道を一歩ずつ進んだ。欄干の向こうで、川面が夕日を砕いている。",
+          "振り返ると、河川敷の人々は土手の上に集まり終えていた。誰も、川のそばには残っていない。",
+          "橋を渡り切り、千葉県側の土手に立った。あとは坂を上がるだけだ。"
+        ],
+        "nextStageId": "12-3" },
+      { "label": "橋のたもとで動けなくなっているお年寄りの荷物を背負って一緒に渡る",
+        "cost": { "stamina": -15, "trust": 3 },
+        "volunteer": true,
+        "resultText": [
+          "橋のたもとで、お年寄りが大きな荷物の前で動けなくなっていた。「市川の娘のところへ行くんじゃが、足が言うことを聞かんで」",
+          "荷物を背負い、腕を貸して、土手の上から橋を一緒に渡った。警報の中でも、その足取りは少しずつ確かになった。",
+          "対岸でお年寄りは深く頭を下げた。「あんたも、無事に帰りなさい」——橋を渡り切り、千葉県側に立った。"
+        ],
+        "nextStageId": "12-3" }
+    ]
+  },
+  "12-3": {
+    "id": "12-3",
+    "name": "矢切・松戸の坂道と復旧し始めた街灯",
+    "part": 12,
+    "bgAsset": "bg_12_3.jpg",
+    "sceneType": "mad_city",
+    "ground": { "x": 200, "y": 350 },
+    "family": false,
+    "storyText": [
+      "矢切の坂道に入ると、見覚えのある景色が増えていった。何度も通った道だ。",
+      "送電が戻り始めたらしく、街灯がぽつりぽつりと、オレンジ色の灯りを点している。",
+      "坂の上からは、松戸の家並みが見える。自宅のアパートも、この街のどこかにある。",
+      "脚は重い。だが、この坂を上がり切れば、旅は終わる。"
+    ],
+    "actions": [
+      { "label": "自宅の無事を祈りながら、懐かしい坂道を駆け上がる",
+        "cost": { "stamina": -10 },
+        "resultText": [
+          "祈るような気持ちで、懐かしい坂道を駆け上がった。街灯の列が、背中を押してくれるようだった。",
+          "坂を上がり切り、見慣れた通りに出た。自宅のある通りまで、あと少しだ。"
+        ],
+        "nextStageId": "12-4" },
+      { "label": "スマホを取り出し、アンテナが1本立った画面を見つめながら歩く",
+        "cost": { "battery": -5, "trust": 1 },
+        "resultText": [
+          "スマホを取り出すと、アンテナが1本立っていた。止まっていた安否登録が、ようやく送信された。",
+          "返事はまだない。それでも、電波の届く街に戻ってきたことが、足取りを軽くした。",
+          "街灯の灯る坂道を上がり、見慣れた通りに出た。自宅のある通りまで、あと少しだ。"
+        ],
+        "nextStageId": "12-4" }
+    ]
+  },
+  "12-4": {
+    "id": "12-4",
+    "name": "帰還・マッドシティの朝",
+    "part": 12,
+    "bgAsset": "bg_12_4.jpg",
+    "sceneType": "mad_city",
+    "family": false,
+    "vista": true,
+    "finale": true,
+    "storyText": [
+      "朝の光の中に、自宅のアパートが見えた。外壁も、窓の並びも、覚えているままだ。",
+      "玄関の前に立ち、鍵を取り出した。田野町の実家を出てから、この鍵を何度も確かめてきた。",
+      "部屋は静かだった。ほこりの匂いと、止まったままの時計。それでも、間違いなく自分の暮らす場所だった。",
+      "ザックを下ろし、ノートを取り出した。地図の写しと、書き留めてきた伝言。旅の全部が、この一冊に残っている。",
+      "そのとき、スマホが震えた。電波が戻り、届いていなかった知らせが一気に流れ込んでくる。",
+      "大野台地の幼馴染からだった。「みんな無事だ。避難所も、だいぶ落ち着いてきた」",
+      "写真が添えられていた。息子が、母に習ってバイオリンの練習を再開している。避難所に、音楽のある朝が戻ってきている。",
+      "窓の外では、街が動き始めていた。約800kmの旅は、ここで終わる。暮らしは、ここからまた始まる。"
+    ],
+    "actions": []
   }
 };
 
@@ -2360,6 +2485,8 @@ function renderStory(){
     $("storyText").textContent = lines[state.storyIndex];
     $("nextHint").style.display = "";
     $("actionBtns").innerHTML = "";
+  } else if (st.finale) {
+    showFinale(); /* 最終ステージ（12-4）：行動はなく、物語を読み終えたら最終リザルトへ */
   } else {
     $("storyText").textContent = "―― どうする？";
     $("nextHint").style.display = "none";
@@ -2511,13 +2638,12 @@ $("gameScreen").addEventListener("click", function(ev){
 });
 
 /* ---------- ルートマップ ---------- */
-var MAP_ORDER = ["1-1", "1-2", "1-3", "2-1", "2-2A", "2-2B", "3-1A", "3-1B", "3-2B", "4-1A", "4-1B", "4-1C", "5-1", "5-2", "5-3", "5-4", "6-1", "6-2", "6-3", "6-4", "6-5", "7-1", "7-2", "7-3", "7-4", "8-1", "8-2", "8-3", "8-4", "8-5", "9-1", "9-2", "9-3", "9-4", "9-5", "10-1", "10-2A", "10-2B", "10-3", "11-1", "11-2", "11-3", "11-4", "11-5", "PART12"];
+var MAP_ORDER = ["1-1", "1-2", "1-3", "2-1", "2-2A", "2-2B", "3-1A", "3-1B", "3-2B", "4-1A", "4-1B", "4-1C", "5-1", "5-2", "5-3", "5-4", "6-1", "6-2", "6-3", "6-4", "6-5", "7-1", "7-2", "7-3", "7-4", "8-1", "8-2", "8-3", "8-4", "8-5", "9-1", "9-2", "9-3", "9-4", "9-5", "10-1", "10-2A", "10-2B", "10-3", "11-1", "11-2", "11-3", "11-4", "11-5", "12-1", "12-2", "12-3", "12-4"];
 function renderMap(){
   var wrap = $("mapNodes"); wrap.innerHTML = "";
   function node(id, title, small){
     var d = document.createElement("div"); d.className = "mapNode";
-    if (state.stageId === id ||
-        (id === "PART12" && state.stageId === "12-1"))
+    if (state.stageId === id)
       d.className += " current";
     else if ((state.routeRecord || []).indexOf(id) >= 0) d.className += " done";
     d.textContent = title;
@@ -2616,7 +2742,13 @@ function renderMap(){
   wrap.appendChild(arrow());
   wrap.appendChild(node("11-5", "11-5 隅田川・荒川・下町の防災拠点システム復旧", "本業の知識で安否掲示板と避難所DBを復旧させるか、開放橋を渡って小岩へ急ぐか"));
   wrap.appendChild(arrow());
-  wrap.appendChild(node("PART12", "第12部 江戸川を越えて、マッドシティへ", "続く（未収録）"));
+  wrap.appendChild(node("12-1", "12-1 小岩・東京東端の商店街と最後の補給", "最後の所持金で温かいパンと水を買うか、商店街の片付けを手伝うか"));
+  wrap.appendChild(arrow());
+  wrap.appendChild(node("12-2", "12-2 江戸川・千葉県境の市川橋と河川敷", "余震と津波警報の中、気力を振り絞って渡るか、お年寄りの荷物を背負って一緒に渡るか"));
+  wrap.appendChild(arrow());
+  wrap.appendChild(node("12-3", "12-3 矢切・松戸の坂道と復旧し始めた街灯", "懐かしい坂道を駆け上がるか、電波の戻り始めたスマホを見つめながら歩くか"));
+  wrap.appendChild(arrow());
+  wrap.appendChild(node("12-4", "12-4 帰還・マッドシティの朝", "終着点。約800kmの旅が終わる"));
 }
 $("mapBtn").addEventListener("click", function(){ sfxTap(); renderMap(); $("mapModal").style.display = "block"; });
 $("mapClose").addEventListener("click", function(){ sfxTap(); $("mapModal").style.display = "none"; });
@@ -2692,6 +2824,59 @@ $("eToTitleBtn").addEventListener("click", function(){
   $("titleScreen").style.display = "flex";
   refreshContinue();
 });
+
+/* ---------- 最終リザルト（第12部フィナーレ） ----------
+   12-4 の物語を読み終えると、暫定リザルトではなくこちらを表示する。
+   文面は基本文（常時）＋ルート別の一文（箱根／伊豆のどちらか一方）＋
+   統計で出し分ける2ブロック（信頼／ボランティア）をこの順に組み立てる。
+   閾値は 12-4 到達プレー 271,099,296,384 件の分布監査
+   （~/workspace/tools/shots/tano_part12_audit.mjs）で、上位およそ
+   1/4〜1/3 に入る値に設定した：
+     信頼 >= 54         ： 83,373,969,416 件（30.75%）
+     ボランティア >= 22 ： 84,625,025,900 件（31.22%）
+     両方該当           ： 72,652,254,444 件（26.80%） */
+var FINALE_TRUST_HIGH = 54; /* 信頼ブロックの表示閾値（監査済み） */
+var FINALE_VOL_HIGH = 22;   /* ボランティアブロックの表示閾値（監査済み） */
+var FINALE_BASE = "田野町の海辺から、マッドシティへ。歩き通した旅が終わりました。";
+var FINALE_ROUTE = {
+  "10-2A": "箱根の石畳を越えてきた脚で、最後の坂を上がりました。",
+  "10-2B": "伊豆の海を渡ってきた身に、江戸川の風は潮の匂いがしました。"
+};
+var FINALE_TRUST_TEXT = "電波の回復とともに、道中で出会った人々からの短い知らせが届いています。港から、キャンプから、峠の向こうから——「着いたか」「無事で何より」。助けた人々の声が、帰還を迎えてくれました。";
+var FINALE_VOL_TEXT = "復旧の現場でつながった人々から、誘いが届いています。「落ち着いたら、また力を貸してくれ」。この旅で結んだ縁は、帰ってきた日常の中でも続いていきます。";
+function finaleLines(){
+  var lines = [FINALE_BASE];
+  var rec = state.routeRecord || [];
+  for (var key in FINALE_ROUTE){
+    if (rec.indexOf(key) >= 0){ lines.push(FINALE_ROUTE[key]); break; }
+  }
+  if (state.trust >= FINALE_TRUST_HIGH) lines.push(FINALE_TRUST_TEXT);
+  if ((state.volunteerCount || 0) >= FINALE_VOL_HIGH) lines.push(FINALE_VOL_TEXT);
+  return lines;
+}
+function showFinale(){
+  $("rTitle").textContent = "帰還";
+  var sub = $("rSub");
+  sub.innerHTML = "";
+  finaleLines().forEach(function(line){
+    var p = document.createElement("p");
+    p.textContent = line;
+    sub.appendChild(p);
+  });
+  $("rDays").textContent = state.day + "日目";
+  $("rTrust").textContent = state.trust;
+  $("rVol").textContent = (state.volunteerCount || 0) + "回";
+  $("rRouteRec").textContent = (state.routeRecord || []).join(" → ");
+  $("rHp").textContent = state.hp;
+  $("rCash").textContent = fmtCash(state.cash);
+  $("rBat").textContent = state.battery + "%";
+  try { localStorage.removeItem(SAVE_KEY); } catch(e) {}
+  $("gameScreen").style.display = "none";
+  $("endingScreen").style.display = "none";
+  $("resultScreen").style.display = "flex";
+  refreshContinue();
+}
+
 
 /* =====================================================================
    タイトル画面と開始ゲート
