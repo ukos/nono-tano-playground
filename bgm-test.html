@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TANO BGM 試聴ページ（家路）</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Hiragino Sans", sans-serif; background:#10141c; color:#e8e4da;
+         padding: 20px 16px 40px; }
+  h1 { font-size: 20px; margin: 4px 0 10px; }
+  .note { font-size: 14px; line-height: 1.7; color:#cfc9ba; background:#1a2130; border:1px solid #33405a;
+          border-radius:10px; padding:12px 14px; margin-bottom:18px; }
+  .btn { display:block; width:100%; text-align:left; font-size:17px; padding:16px 18px; margin:10px 0;
+         border-radius:12px; border:1px solid #4a5a78; background:#232f47; color:#f2eee2; cursor:pointer; }
+  .btn.playing { background:#5a3d1e; border-color:#c98f3d; }
+  .btn small { display:block; font-size:12.5px; color:#b9c2d4; margin-top:5px; line-height:1.6; }
+  .spec { font-size:12.5px; color:#9aa5ba; line-height:1.8; margin-top:18px; }
+</style>
+</head>
+<body>
+<h1>TANO BGM 試聴ページ</h1>
+<div class="note">
+  これは TANO の帰還テーマ（ドヴォルザーク『新世界より』第2楽章 Largo「家路」）の
+  BGM聴き比べテストページです。<b>製品版（リリースビルド）のBGMは変更されていません。</b><br>
+  2つのバージョンは同じ楽譜データ（パブリックドメイン）を使い、ピーク音量を揃えてあります。
+  片方を再生すると、もう片方は止まります。
+</div>
+
+<button class="btn" id="btnOld">▶ 従来
+  <small>現在の製品版と同じ編曲・同じ再生方法です。</small>
+</button>
+<button class="btn" id="btnNew">▶ テンプレート適用（厚み）
+  <small>編曲テンプレート（穏やか）適用版：旋律のオクターブ・シャドウ／内声アルペジオ／
+  ピチカート低音＋弱いパルス／フレーズ強弱／リバーブとメロディ・ディレイ。
+  導入（1〜8ステップ）は薄く、9ステップ目から厚くなり、最後は静かに戻ります。</small>
+</button>
+
+<div class="spec">
+  テンプレート適用版の主な値：リバーブ wet 0.26（インパルス 2.4秒）／ディレイ wet 0.09・
+  フィードバック 0.22・時間 1ステップ（0.52秒）／BGMバス 0.88／フレーズ強弱 0.82→1.15→0.90。
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   TANO BGM 試聴ページ（単体・依存なし）
+   - AudioContext はタップ（click）ハンドラ内でのみ生成・resume する
+   - 「従来」は製品版 index.html の BGM 実装（NOTE/MELODY/CHORDS、
+     fmVoice レシピ、master 0.5、setInterval 520ms）をそのまま再現
+   - 「テンプレート適用」は同じ音符データに編曲テンプレート（穏やか）を適用
+   ===================================================================== */
+var NOTE = { "D3":146.83,"E3":164.81,"F#3":185.00,"G3":196.00,"A3":220.00,"B3":246.94,
+             "D4":293.66,"E4":329.63,"F#4":369.99,"G4":392.00,"A4":440.00,"B4":493.88,"C#5":554.37,"D5":587.33 };
+var MELODY = ["F#4","A4","B4","A4","F#4","E4","D4","E4","F#4",null,"D4",null,"A4","B4","C#5","B4",
+              "A4","F#4","E4","F#4","D4",null,"E4",null,"D4",null,null,null,null,null,null,null];
+var CHORDS = [
+  ["D3","F#3","A3"], ["D3","F#3","A3"], ["B3","D4","F#4"], ["B3","D4","F#4"],
+  ["G3","B3","D4"],   ["G3","B3","D4"],   ["A3","C#5","E4"], ["A3","E4","F#4"]
+];
+var STEP_DUR = 0.52;
+
+/* テンプレート適用版のパラメータ（穏やかプロファイル） */
+var P = {
+  shadowGain: 0.05,     /* 旋律オクターブ・シャドウのゲイン（テンプレート穏やか実測値。
+                           製品版の声部ゲインと同スケール：旋律 0.075 に対する絶対値） */
+  arpGain: 0.035,       /* 内声アルペジオの基準ゲイン（従来パッドと同値から） */
+  bassGain: 0.055,      /* 低音の基準ゲイン（従来と同値） */
+  pulseGain: 0.03,      /* 低音の弱いパルス（5度）のゲイン */
+  pizzDur: 0.34,        /* ピチカート包絡の長さ上限（秒） */
+  busGain: 0.88,        /* BGMバス（穏やか標準） */
+  reverbWet: 0.26,      /* リバーブ wet（穏やか） */
+  reverbSec: 2.4,       /* 生成インパルスの長さ（秒） */
+  delayTime: STEP_DUR,  /* ディレイ時間＝1ステップ */
+  delayFb: 0.22,        /* ディレイ・フィードバック */
+  delayWet: 0.09,       /* ディレイ wet（穏やか） */
+  masterGain: 0.5,      /* マスター（製品版と同一） */
+  trim: 1.274           /* ピーク一致用の校正トリム（オフライン実測：従来 0.09431／適用版 0.07404 → 比 1.274） */
+};
+
+/* ---- FM声部：製品版 fmVoice のレシピそのまま（接続先と ctx を引数化）。
+        pizz=true のときピチカート包絡（速いアタック＋ dur 以内の減衰） ---- */
+function fmSynth(ctx, dest, freq, t, dur, vol, type, pizz){
+  var car = ctx.createOscillator(); car.type = type || "triangle"; car.frequency.value = freq;
+  var mod = ctx.createOscillator(); mod.type = "sine"; mod.frequency.value = freq * 2;
+  var modGain = ctx.createGain();
+  modGain.gain.setValueAtTime(freq * 0.6, t);
+  modGain.gain.exponentialRampToValueAtTime(1, t + dur);
+  var g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + (pizz ? 0.008 : 0.06));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  mod.connect(modGain); modGain.connect(car.frequency);
+  car.connect(g); g.connect(dest);
+  car.start(t); mod.start(t); car.stop(t + dur + 0.05); mod.stop(t + dur + 0.05);
+}
+
+/* ================= 従来版：製品版 scheduleStep と等価なイベント列 ================= */
+function oldStepEvents(step){
+  var evs = [];
+  var idx = step % MELODY.length;
+  var bar = Math.floor(idx / 4) % CHORDS.length;
+  if (idx % 4 === 0){
+    var ch = CHORDS[bar];
+    evs.push({off:0, dur:STEP_DUR*4, freq:NOTE[ch[0]], vol:0.055, type:"sine",     role:"bass",  pizz:false});
+    evs.push({off:0, dur:STEP_DUR*4, freq:NOTE[ch[1]], vol:0.035, type:"sine",     role:"inner", pizz:false});
+    evs.push({off:0, dur:STEP_DUR*4, freq:NOTE[ch[2]], vol:0.035, type:"triangle", role:"inner", pizz:false});
+  }
+  var m = MELODY[idx];
+  if (m) evs.push({off:0, dur:STEP_DUR*1.7, freq:NOTE[m], vol:0.075, type:"triangle", role:"melody", pizz:false});
+  return evs;
+}
+
+/* ================= テンプレート適用版 ================= */
+/* フレーズ強弱：32ステップを 0.82 → 1.15（72%地点） → 0.90 と線形補間 */
+function phraseDyn(step){
+  var x = step / 32;
+  if (x <= 0.72) return 0.82 + (1.15 - 0.82) * (x / 0.72);
+  return 1.15 - (1.15 - 0.90) * ((x - 0.72) / 0.28);
+}
+/* 和声の緊張と解決：A和音の小節（CHORDS 6,7）は内声 ×1.22、
+   ループ頭の D 小節（index 0）は解決として ×0.85 */
+function tensionForBar(bar){
+  if (bar === 6 || bar === 7) return 1.22;
+  if (bar === 0) return 0.85;
+  return 1.0;
+}
+/* 周波数を [lo, hi) のオクターブ帯へ寄せる（内声の音域統一用） */
+function band(freq, lo, hi){
+  while (freq >= hi) freq /= 2;
+  while (freq < lo) freq *= 2;
+  return freq;
+}
+var ARP_CYCLE = [0, 1, 2, 1]; /* 根音→3度→5度→3度 */
+
+function newStepEvents(step){
+  var evs = [];
+  var idx = step % 32;
+  var bar = Math.floor(idx / 4) % 8;
+  var inBar = idx % 4;
+  var ch = CHORDS[bar];
+  var dyn = phraseDyn(idx);
+  var ten = tensionForBar(bar);
+  var m = MELODY[idx];
+
+  if (idx < 8){
+    /* ---- 薄い導入（steps 0–7）：従来のパッド型・従来ゲインのまま。
+       ただしループ頭（bar 0）の内声だけ解決係数 ×0.85 を掛ける ---- */
+    if (inBar === 0){
+      var f0 = (bar === 0) ? 0.85 : 1.0;
+      evs.push({off:0, dur:STEP_DUR*4, freq:NOTE[ch[0]], vol:0.055,       type:"sine",     role:"bass",  pizz:false});
+      evs.push({off:0, dur:STEP_DUR*4, freq:NOTE[ch[1]], vol:0.035 * f0,  type:"sine",     role:"inner", pizz:false});
+      evs.push({off:0, dur:STEP_DUR*4, freq:NOTE[ch[2]], vol:0.035 * f0,  type:"triangle", role:"inner", pizz:false});
+    }
+    if (m) evs.push({off:0, dur:STEP_DUR*1.7, freq:NOTE[m], vol:0.075, type:"triangle", role:"melody", pizz:false});
+    return evs;
+  }
+
+  if (idx >= 24){
+    /* ---- 尾部（steps 24–31）：シャドウなし、内声はパッド型へ戻す。
+       パッド音は旋律との三度間隔を保つため内声帯 [110,220) に置く
+       （従来の bar 6/7 パッドは step 24 の旋律 D4 と二度で重なるため）。
+       低音は小節頭ピチカート＋ bar 7 の弱パルス、内声には緊張 ×1.22 ---- */
+    if (inBar === 0){
+      evs.push({off:0, dur:P.pizzDur, freq:NOTE[ch[0]], vol:P.bassGain * dyn, type:"sine", role:"bass", pizz:true});
+      evs.push({off:0, dur:STEP_DUR*4, freq:band(NOTE[ch[1]],110,220), vol:P.arpGain * dyn * ten, type:"sine",     role:"inner", pizz:false});
+      evs.push({off:0, dur:STEP_DUR*4, freq:band(NOTE[ch[2]],110,220), vol:P.arpGain * dyn * ten, type:"triangle", role:"inner", pizz:false});
+    }
+    if (bar % 2 === 1 && inBar === 2){
+      evs.push({off:0, dur:P.pizzDur, freq:band(NOTE[ch[2]],82.5,165), vol:P.pulseGain * dyn, type:"sine", role:"bass", pizz:true});
+    }
+    if (m) evs.push({off:0, dur:STEP_DUR*1.7, freq:NOTE[m], vol:0.075 * dyn, type:"triangle", role:"melody", pizz:false});
+    return evs;
+  }
+
+  /* ---- 本編（steps 8–23）：テンプレート全適用 ---- */
+  /* 低音：小節頭ピチカート＋1小節おき（奇数小節）3ステップ目に5度の弱パルス */
+  if (inBar === 0){
+    evs.push({off:0, dur:P.pizzDur, freq:NOTE[ch[0]], vol:P.bassGain * dyn, type:"sine", role:"bass", pizz:true});
+  }
+  if (bar % 2 === 1 && inBar === 2){
+    evs.push({off:0, dur:P.pizzDur, freq:band(NOTE[ch[2]],82.5,165), vol:P.pulseGain * dyn, type:"sine", role:"bass", pizz:true});
+  }
+  /* 内声：半ステップごとのアルペジオ（根音→3度→5度→3度、小節内で循環） */
+  var tones = [band(NOTE[ch[0]],110,220), band(NOTE[ch[1]],110,220), band(NOTE[ch[2]],110,220)];
+  for (var k = 0; k < 2; k++){
+    var cyc = ARP_CYCLE[(inBar * 2 + k) % 4];
+    evs.push({off:k * STEP_DUR / 2, dur:STEP_DUR, freq:tones[cyc],
+              vol:P.arpGain * dyn * ten, type:"triangle", role:"inner", pizz:false});
+  }
+  /* 旋律＋オクターブ・シャドウ */
+  if (m){
+    evs.push({off:0, dur:STEP_DUR*1.7, freq:NOTE[m],     vol:0.075 * dyn,        type:"triangle", role:"melody", pizz:false});
+    evs.push({off:0, dur:STEP_DUR*1.7, freq:NOTE[m] * 2, vol:P.shadowGain * dyn, type:"triangle", role:"melody", pizz:false});
+  }
+  return evs;
+}
+</script>
+<script>
+"use strict";
+/* ================= 再生グラフ ================= */
+function makeImpulse(ctx, sec){
+  var sr = ctx.sampleRate, len = Math.floor(sr * sec);
+  var buf = ctx.createBuffer(2, len, sr);
+  var seed = 1234567; /* 決定的な疑似乱数（試聴・実測で同じ生成法を使う） */
+  function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; }
+  for (var c = 0; c < 2; c++){
+    var d = buf.getChannelData(c);
+    for (var i = 0; i < len; i++) d[i] = rnd() * Math.pow(1 - i / len, 2.6);
+  }
+  return buf;
+}
+function buildOldGraph(ctx){
+  var master = ctx.createGain(); master.gain.value = P.masterGain;
+  master.connect(ctx.destination);
+  return { master: master };
+}
+function buildNewGraph(ctx){
+  var master = ctx.createGain(); master.gain.value = P.masterGain;
+  master.connect(ctx.destination);
+  var trim = ctx.createGain(); trim.gain.value = P.trim; trim.connect(master);
+  var bus = ctx.createGain(); bus.gain.value = P.busGain; bus.connect(trim);
+  var conv = ctx.createConvolver(); conv.buffer = makeImpulse(ctx, P.reverbSec);
+  var wet = ctx.createGain(); wet.gain.value = P.reverbWet;
+  bus.connect(conv); conv.connect(wet); wet.connect(trim);
+  var mel = ctx.createGain(); mel.gain.value = 1; mel.connect(bus);
+  var dly = ctx.createDelay(1); dly.delayTime.value = P.delayTime;
+  var fb = ctx.createGain(); fb.gain.value = P.delayFb;
+  var dwet = ctx.createGain(); dwet.gain.value = P.delayWet;
+  mel.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(dwet); dwet.connect(bus);
+  return { master: master, trim: trim, bus: bus, wet: wet, mel: mel, dly: dly, fb: fb, dwet: dwet };
+}
+function playEvents(ctx, destFor, evs, t0){
+  for (var i = 0; i < evs.length; i++){
+    var e = evs[i];
+    fmSynth(ctx, destFor(e.role), e.freq, t0 + e.off, e.dur, e.vol, e.type, e.pizz);
+  }
+}
+
+/* ================= ライブ再生（AudioContext はタップ内でのみ生成） ================= */
+var actx = null, graphOld = null, graphNew = null;
+var playing = null; /* "old" | "new" | null */
+var timer = null, stepCounter = 0;
+
+function ensureCtx(){
+  if (!actx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    actx = new AC();
+    graphOld = buildOldGraph(actx);
+    graphNew = buildNewGraph(actx);
+  }
+  if (actx.state !== "running") actx.resume();
+  return true;
+}
+function destOld(){ return graphOld.master; }
+function destNew(role){ return role === "melody" ? graphNew.mel : graphNew.bus; }
+function scheduleLive(){
+  var t = actx.currentTime + 0.05;
+  if (playing === "old") playEvents(actx, destOld, oldStepEvents(stepCounter), t);
+  else if (playing === "new") playEvents(actx, destNew, newStepEvents(stepCounter), t);
+  stepCounter++;
+}
+function stopAll(){
+  if (timer){ clearInterval(timer); timer = null; }
+  playing = null;
+  document.getElementById("btnOld").classList.remove("playing");
+  document.getElementById("btnNew").classList.remove("playing");
+  document.getElementById("btnOld").firstChild.textContent = "▶ 従来 ";
+  document.getElementById("btnNew").firstChild.textContent = "▶ テンプレート適用（厚み） ";
+}
+function toggle(which){
+  if (!ensureCtx()) return;
+  if (playing === which){ stopAll(); return; }
+  stopAll();
+  playing = which; stepCounter = 0;
+  scheduleLive();
+  timer = setInterval(scheduleLive, 520);
+  var btn = document.getElementById(which === "old" ? "btnOld" : "btnNew");
+  btn.classList.add("playing");
+  btn.firstChild.textContent = (which === "old" ? "■ 従来（再生中） " : "■ テンプレート適用（再生中） ");
+}
+document.getElementById("btnOld").addEventListener("click", function(){ toggle("old"); });
+document.getElementById("btnNew").addEventListener("click", function(){ toggle("new"); });
+
+/* ================= 監査用フック（オフライン実測・声部監査） ================= */
+function renderPeak(mode){
+  var sr = 44100, seconds = 20;
+  var oc = new OfflineAudioContext(2, sr * seconds, sr);
+  var g = (mode === "old") ? buildOldGraph(oc) : buildNewGraph(oc);
+  var destFor = (mode === "old") ? function(){ return g.master; }
+                                 : function(role){ return role === "melody" ? g.mel : g.bus; };
+  var evFn = (mode === "old") ? oldStepEvents : newStepEvents;
+  for (var s = 0; s < 32; s++) playEvents(oc, destFor, evFn(s), 0.1 + s * STEP_DUR);
+  return oc.startRendering().then(function(buf){
+    var peak = 0;
+    for (var c = 0; c < buf.numberOfChannels; c++){
+      var d = buf.getChannelData(c);
+      for (var i = 0; i < d.length; i++){ var a = Math.abs(d[i]); if (a > peak) peak = a; }
+    }
+    return { peak: peak, peakDb: 20 * Math.log10(peak) };
+  });
+}
+/* 声部監査：テンプレート版のイベント列を 0.25ステップ（0.13秒）刻みで走査 */
+function voiceAudit(){
+  var evs = [];
+  for (var s = 0; s < 32; s++){
+    var list = newStepEvents(s);
+    for (var i = 0; i < list.length; i++)
+      evs.push({ start: s * STEP_DUR + list[i].off, end: s * STEP_DUR + list[i].off + list[i].dur,
+                 freq: list[i].freq, role: list[i].role });
+  }
+  var slice = STEP_DUR / 4, total = 32 * STEP_DUR;
+  var minV = Infinity, maxV = 0, mono = 0, sounding = 0, violations = 0, violSlices = 0;
+  for (var t = 0; t < total; t += slice){
+    var mid = t + slice / 2;
+    var act = evs.filter(function(e){ return e.start <= mid && mid < e.end; });
+    if (!act.length) continue;
+    sounding++;
+    if (act.length < minV) minV = act.length;
+    if (act.length > maxV) maxV = act.length;
+    if (act.length === 1) mono++;
+    var mel = act.filter(function(e){ return e.role === "melody"; });
+    var inn = act.filter(function(e){ return e.role === "inner"; });
+    var bad = false;
+    for (var a = 0; a < mel.length; a++) for (var b = 0; b < inn.length; b++){
+      var semis = Math.abs(12 * Math.log2(mel[a].freq / inn[b].freq));
+      if (semis < 3 - 1e-9){ violations++; bad = true; }
+    }
+    if (bad) violSlices++;
+  }
+  return { minVoices: minV, maxVoices: maxV, soundingSlices: sounding,
+           monophonicSlices: mono, harmonyViolations: violations, harmonyViolationSlices: violSlices };
+}
+window.TANO_TEST = {
+  params: function(){
+    return { reverbWet: P.reverbWet, reverbSec: P.reverbSec, delayWet: P.delayWet,
+             delayFb: P.delayFb, delayTime: P.delayTime, busGain: P.busGain,
+             masterGain: P.masterGain, trim: P.trim, shadowGain: P.shadowGain };
+  },
+  renderPeak: renderPeak,
+  voiceAudit: voiceAudit
+};
+</script>
+</body>
+</html>
