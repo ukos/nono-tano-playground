@@ -2057,7 +2057,7 @@ function resolveActionOutcome(state, action){
 <script>
 "use strict";
 /* =====================================================================
-   音声（Web Audio 合成）
+   音声（BGM は Web Audio 合成／効果音は nono-sfx 標準セット＋波音のみ合成）
    - AudioContext は click / touchend ハンドラ内でのみ生成・resume する
    - pointerdown / keydown は既存 context の resume リトライ専用
    ===================================================================== */
@@ -2086,6 +2086,7 @@ function ensureAudio(){
     masterGain = audioCtx.createGain();
     masterGain.gain.value = 0.5;
     masterGain.connect(audioCtx.destination);
+    sfxInit();  /* nono-sfx の素材を読み込む（解錠後に1回だけ実効） */
   }
   if (audioCtx.state !== "running"){ audioCtx.resume(); }
   return true;
@@ -2129,13 +2130,56 @@ function startBgm(){
 function stopBgm(){
   if (bgmTimer){ clearInterval(bgmTimer); bgmTimer = null; }
 }
-/* 効果音：タップ音（BGM OFF時は連動して停止） */
-function sfxTap(){
-  if (!bgmOn || !audioCtx || audioCtx.state !== "running") return;
-  var t = audioCtx.currentTime;
-  fmVoice(660, t, 0.09, 0.06, "sine");
+/* =====================================================================
+   nono-sfx（NONO GAMES 標準効果音セット）の読み込みと再生
+   - 標準モジュール nono-sfx.js の方式（使う音だけを sfx/ に置いて事前に
+     デコードし、専用ゲインから主音量へ流す）を本作の記法で実装したもの
+   - BGM OFF で効果音も止まる連動は、各 sfx* 関数の bgmOn ゲートで担保する
+   - 波の環境音だけは標準セットに対応素材がないため合成のまま残す（sfxWave）
+   ===================================================================== */
+var SFX_BASE = "sfx/";
+var SFX_FILES = { ui: ["click_001.mp3"] };  /* ui = Kenney Interface Sounds のクリック音 */
+var sfxOut = null;
+var sfxBuf = {}, sfxLoading = {}, sfxLast = {};
+function sfxInit(){
+  if (!audioCtx || sfxOut) return;
+  sfxOut = audioCtx.createGain();
+  sfxOut.gain.value = 0.8;
+  sfxOut.connect(masterGain);
+  for (var k in SFX_FILES)
+    for (var i = 0; i < SFX_FILES[k].length; i++) sfxLoad(SFX_FILES[k][i]);
 }
-/* 効果音：波の環境音ノイズ（移動時） */
+function sfxLoad(f){
+  if (sfxBuf[f] || sfxLoading[f] || !audioCtx) return;
+  sfxLoading[f] = true;
+  fetch(SFX_BASE + f).then(function(r){ return r.arrayBuffer(); })
+    .then(function(a){ return new Promise(function(ok, ng){ audioCtx.decodeAudioData(a, ok, ng); }); })
+    .then(function(b){ sfxBuf[f] = b; })
+    .catch(function(){})
+    .then(function(){ sfxLoading[f] = false; });
+}
+function sfxPlay(name, vol){
+  if (!audioCtx || audioCtx.state !== "running" || !sfxOut) return;
+  var list = SFX_FILES[name]; if (!list) return;
+  var t = audioCtx.currentTime;
+  if (sfxLast[name] && t - sfxLast[name] < 0.04) return;  /* 同じ音は40msに1回まで（標準モジュールと同じ） */
+  sfxLast[name] = t;
+  var f = list[(Math.random() * list.length) | 0];
+  var b = sfxBuf[f];
+  if (!b){ sfxLoad(f); return; }
+  var s = audioCtx.createBufferSource(); s.buffer = b;
+  s.playbackRate.value = 1 + (Math.random() - 0.5) * 0.08;
+  var g = audioCtx.createGain(); g.gain.value = (vol == null ? 1 : vol);
+  s.connect(g); g.connect(sfxOut); s.start(t);
+}
+/* 効果音：タップ音（nono-sfx の ui。BGM OFF時は連動して停止） */
+function sfxTap(){
+  if (!bgmOn) return;
+  sfxPlay("ui", 0.2);
+}
+/* 効果音：波の環境音ノイズ（移動時）
+   nono-sfx の標準セット（Kenney 3パック＋合成ボイス）には水・波の環境音が
+   ないため、この音だけは対応素材への置き換えをせず従来どおり合成のまま使う */
 function sfxWave(){
   if (!bgmOn || !audioCtx || audioCtx.state !== "running") return;
   var dur = 1.4, sr = audioCtx.sampleRate;
